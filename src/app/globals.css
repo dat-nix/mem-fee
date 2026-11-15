@@ -1,0 +1,67 @@
+@import 'tailwindcss';
+
+@plugin '@tailwindcss/typography';
+@plugin 'tailwindcss-animate';
+@plugin 'tailwind-scrollbar';
+
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  color-scheme: light;
+  --radius: 0.75rem;
+  --background: hsl(210 62.5% 96.9%);
+  --foreground: hsl(195 10% 3.9%);
+  --card: hsl(0 0% 100%);
+  --card-foreground: hsl(195 10% 3.9%);
+  --primary: hsl(225.8 37.3% 20%);
+  --primary-foreground: hsl(210 62.5% 96.9%);
+  --muted: hsl(195 4.8% 95.9%);
+  --muted-foreground: hsl(195 3.8% 46.1%);
+  --destructive: hsl(4 71% 50%);
+  --border: hsl(195 39% 86%);
+  --input: hsl(195 39% 86%);
+  --ring: hsl(193.2 41% 47.8%);
+  --brand-light-blue: hsl(193.2 41% 47.8%);
+  --brand-dark-blue: hsl(225.8 37.3% 20%);
+  --brand-light-yellow: hsl(51.9 100% 56.3%);
+  --brand-white: hsl(210 62.5% 96.9%);
+}
+
+@theme inline {
+  --radius-lg: var(--radius);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-sm: calc(var(--radius) - 4px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-brand-light-blue: var(--brand-light-blue);
+  --color-brand-dark-blue: var(--brand-dark-blue);
+  --color-brand-light-yellow: var(--brand-light-yellow);
+  --color-brand-white: var(--brand-white);
+}
+
+* {
+  box-sizing: border-box;
+  border-color: var(--border);
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  min-height: 100vh;
+  margin: 0;
+  background: var(--background);
+  color: var(--foreground);
+  font-family: ui-sans-serif, system-ui, sans-serif;
+}
