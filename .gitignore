@@ -7,3 +7,13 @@ output/
 tsconfig.tsbuildinfo
 supabase/.temp/
 supabase/.branches/
+
+# Build and test artifacts
+coverage/
+*.log
+
+# Local editor and operating system files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
