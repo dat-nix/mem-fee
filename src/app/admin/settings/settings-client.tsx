@@ -191,7 +191,6 @@ export default function SettingsClient() {
 
   return (
     <main className="relative min-h-screen overflow-hidden bg-background px-4 py-8 text-foreground sm:px-8">
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(74,184,221,0.16),transparent_36%),radial-gradient(circle_at_bottom_left,rgba(251,200,33,0.1),transparent_32%)] dark:opacity-70" />
       <div className="relative mx-auto max-w-6xl">
         <div className="mb-6 flex flex-wrap justify-end gap-2">
           <a href="/admin">

@@ -30,7 +30,7 @@
 - [ ] **Closed resubmission:** Pilot member lookup, verification, post-close requested replacement, preserved old proof/history, and unauthorized cross-member attempts in staging.
 - [ ] **Confirmation:** Run same-submission and same-transaction two-admin races against staging Postgres; verify exact manager sessions, transaction rollback, and confirmed-payment invariant.
 - [ ] **Fallback locator procedure:** EBMB defines locator source and statement-period boundaries. Require two distinct managers to independently inspect the same bank row. Block confirmation if no specific row can be identified. Amount/date/description are not unique keys.
-- [ ] **Reminder/SES:** Test accepted, definite 4xx rejection, network/unknown outcome, successful-send/failed-finish reconciliation, bounce visibility, and manager resolution in test SES/sandbox. Never automatically retry an unknown outcome.
+- [ ] **Reminder/Resend:** Test accepted, definite 4xx rejection, network/unknown outcome, successful-send/failed-finish reconciliation, bounce visibility, and manager resolution in a Resend test setup. Never automatically retry an unknown outcome.
 - [ ] **Audit/access:** Verify route-level manager auth and RLS with anonymous, member, manager and disabled-manager identities. Inventory legacy privileged mutators; document that database owners can override audit triggers.
 - [ ] **Staging pilot:** Have two EBMB admins and synthetic members complete the manual collection workflow without production data or real bulk email.
 - [ ] **Other prior launch gaps:** Execute mobile member/admin flows at 320/375/390 CSS px; verify callback log redaction, Redis, TLS, CSP, backup/restore and export totals.
@@ -43,7 +43,7 @@
 - [ ] Race two manager sessions on same submission and same bank transaction. Confirm one committed result and matching audit events.
 - [ ] Verify fallback two-manager workflow and record EBMB’s actual statement locator procedure.
 - [ ] Verify fallback rejection, retained transaction/history, post-close replacement, and re-review against the same bank row using two staging managers.
-- [ ] Run reminder delivery/failure/reconciliation checks with test provider or SES sandbox; retain delivery evidence.
+- [ ] Run reminder delivery/failure/reconciliation checks with Resend test infrastructure; retain delivery evidence.
 - [ ] Test image upload and admin review in mobile browsers; check overflow, focus, touch targets and retry behavior.
 - [ ] Import the synthetic roster; verify each reference shown in preview equals the stored value, invalid-row errors are actionable, stale previews fail, duplicate import is rejected, and concurrent commits yield one batch.
 - [ ] Verify staged Redis rate limiting, trusted proxy headers, login query redaction, CSP/TLS, backup and restore.
@@ -51,7 +51,7 @@
 ## Production readiness (not verified)
 
 - [ ] Review production migration/rollback and backup plan; compare actual legacy transaction duplicates and fee snapshots before applying.
-- [ ] Configure only through approved secret management: Supabase URL/anon key, server-only service key, verification secret, BASE_URL, SES, and shared Redis.
+- [ ] Configure only through approved secret management: Supabase URL/anon key, server-only service key, verification secret, BASE_URL, Resend, and shared Redis.
 - [ ] Verify production Auth redirect URLs, manager roster, private bucket policy, rate limits and edge headers.
 - [ ] Second-person-check actual collection fee, deadline, receiving bank/account, QR and roster before opening.
 - [ ] Obtain EBMB and engineering sign-off after successful staging pilot; keep launch NO-GO until then.

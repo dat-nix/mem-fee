@@ -1,7 +1,6 @@
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from '@/components/ui';
@@ -42,26 +41,16 @@ export default async function MemberFeePage() {
     semester.deadline_at &&
     new Date(semester.deadline_at).getTime() < Date.now();
   return (
-    <main className="relative min-h-screen overflow-hidden bg-background px-4 py-12 text-foreground sm:px-6">
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(74,184,221,0.18),transparent_38%),radial-gradient(circle_at_bottom_left,rgba(251,200,33,0.12),transparent_34%)] dark:opacity-70" />
-      <div className="relative mx-auto max-w-5xl">
-        <div className="relative mb-10 overflow-hidden rounded-3xl bg-brand-dark-blue px-6 py-8 text-brand-white shadow-2xl shadow-brand-dark-blue/20 sm:px-10 sm:py-10">
-          <div className="pointer-events-none absolute -top-24 -right-16 size-64 rounded-full bg-brand-light-blue/25 blur-3xl" />
-          <div className="pointer-events-none absolute -bottom-32 -left-12 size-64 rounded-full bg-brand-light-yellow/20 blur-3xl" />
-          <div className="relative max-w-2xl">
-            <p className="mb-4 inline-flex rounded-full border border-brand-light-yellow/50 bg-brand-light-yellow/10 px-3 py-1 font-semibold text-brand-light-yellow text-sm uppercase tracking-[0.2em]">
-              Member fee
-            </p>
-            <h1 className="font-semibold text-4xl tracking-tight sm:text-6xl">
-              Pay your member fee
-            </h1>
-            <p className="mt-4 text-brand-white/75 text-lg">
-              Find your member record, transfer the fee using your reference
-              code, and upload your receipt for EBMB to review.
-            </p>
-            <div className="mt-6 h-1 w-24 rounded-full bg-linear-to-r from-brand-light-yellow to-brand-light-blue" />
-          </div>
-        </div>
+    <main className="min-h-screen bg-background px-4 py-8 text-foreground sm:px-6 sm:py-12">
+      <div className="mx-auto max-w-5xl">
+        <header className="mb-8 max-w-2xl">
+          <p className="font-semibold text-brand-light-blue text-sm uppercase tracking-[0.18em]">
+            NCT member fee
+          </p>
+          <h1 className="mt-2 font-semibold text-4xl tracking-tight sm:text-5xl">
+            Pay your member fee
+          </h1>
+        </header>
         {semesterLoadFailed ? (
           <Card>
             <CardContent className="p-6">
@@ -76,14 +65,13 @@ export default async function MemberFeePage() {
             </CardContent>
           </Card>
         ) : (
-          <div className="grid gap-6 lg:grid-cols-[0.8fr_1.2fr]">
-            <Card className="border-brand-light-blue/25 bg-card/95 text-card-foreground shadow-brand-light-blue/10 shadow-xl ring-1 ring-brand-light-blue/10 backdrop-blur-sm">
+          <div className="grid gap-6 lg:grid-cols-[0.85fr_1.15fr]">
+            <Card>
               <CardHeader>
-                <CardTitle>{semester.name}</CardTitle>
-                <CardDescription>Transfer details</CardDescription>
+                <CardTitle>Transfer details</CardTitle>
               </CardHeader>
               <CardContent className="space-y-5">
-                <div className="font-semibold text-4xl text-brand-light-blue">
+                <div className="font-semibold text-3xl text-brand-dark-blue">
                   {semester.fee_amount_vnd.toLocaleString('vi-VN')} ₫
                 </div>
                 {deadlineLabel && (
@@ -117,22 +105,19 @@ export default async function MemberFeePage() {
                   />
                 </dl>
                 {qrUrl && (
-                  <div className="rounded-xl border border-brand-light-blue/20 bg-brand-light-blue/5 p-4">
+                  <div className="rounded-xl border border-border bg-muted/30 p-5">
                     <p className="mb-3 font-medium text-sm">Scan to pay</p>
                     <Image
                       src={qrUrl}
                       alt="Bank transfer QR code"
                       width={320}
                       height={320}
+                      loading="eager"
                       unoptimized
-                      className="mx-auto max-h-64 rounded-md bg-white p-2"
+                      className="mx-auto max-h-72 rounded-md bg-white p-2"
                     />
                   </div>
                 )}
-                <p className="rounded-lg border border-primary/20 bg-primary/10 p-3 text-sm">
-                  Transfer description: use the <strong>reference code</strong>
-                  {' '}shown after lookup.
-                </p>
                 {semester.status === 'closed' && (
                   <p className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
                     This collection is closed. You can still verify your email to
@@ -143,7 +128,6 @@ export default async function MemberFeePage() {
             </Card>
             <MemberFeeForm
               collectionStatus={semester.status}
-              deadlineAt={semester.deadline_at}
             />
           </div>
         )}
@@ -154,7 +138,7 @@ export default async function MemberFeePage() {
 
 function Info({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex justify-between gap-4 border-white/10 border-b pb-2">
+    <div className="flex justify-between gap-4 border-border border-b pb-2">
       <dt className="text-muted-foreground">{label}</dt>
       <dd className="text-right font-medium">{value}</dd>
     </div>

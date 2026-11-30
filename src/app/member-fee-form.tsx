@@ -12,7 +12,8 @@ import {
   Input,
   Label,
 } from '@/components/ui';
-import { useEffect, useRef, useState } from 'react';
+import type { ChangeEvent, FormEvent } from 'react';
+import { useState } from 'react';
 
 type Member = {
   full_name: string;
@@ -20,45 +21,18 @@ type Member = {
   effective_status: 'unpaid' | 'pending' | 'confirmed' | 'rejected';
   fee_amount_vnd: number;
   collection_status?: 'open' | 'closed';
-  deadline_at?: string | null;
   rejection_reason?: string | null;
   latest_rejected_submission_id?: string | null;
   resubmission_requested_at?: string | null;
 };
 
-type SelectedProof = { file: File; previewUrl: string };
-
-function uploadFormData(
-  form: FormData,
-  onProgress: (progress: number) => void
-): Promise<{ status: number; data: Record<string, unknown> }> {
-  return new Promise((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    xhr.open('POST', '/api/member-fee/submit');
-    xhr.responseType = 'text';
-    xhr.upload.onprogress = (event) => {
-      if (event.lengthComputable)
-        onProgress(Math.min(99, Math.round((event.loaded / event.total) * 100)));
-    };
-    xhr.onerror = () => reject(new Error('Network error while uploading proof.'));
-    xhr.onload = () => {
-      let data: Record<string, unknown> = {};
-      try {
-        data = xhr.responseText ? JSON.parse(xhr.responseText) : {};
-      } catch {
-        data = { error: 'Unexpected upload response.' };
-      }
-      resolve({ status: xhr.status, data });
-    };
-    xhr.send(form);
-  });
-}
+const MAX_PROOF_BYTES = 5 * 1024 * 1024;
+const PROOF_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
 export default function MemberFeeForm({
   collectionStatus,
 }: {
   collectionStatus: 'open' | 'closed';
-  deadlineAt: string | null;
 }) {
   const [email, setEmail] = useState('');
   const [member, setMember] = useState<Member | null>(null);
@@ -66,76 +40,26 @@ export default function MemberFeeForm({
   const [verificationToken, setVerificationToken] = useState('');
   const [verificationCode, setVerificationCode] = useState('');
   const [devCode, setDevCode] = useState('');
-  const [proofs, setProofs] = useState<SelectedProof[]>([]);
-  const proofsRef = useRef<SelectedProof[]>([]);
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [proof, setProof] = useState<File | null>(null);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(false);
-  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
 
-  useEffect(() => {
-    const prefilledEmail = new URLSearchParams(window.location.search).get(
-      'email'
-    );
-    if (prefilledEmail) setEmail(prefilledEmail);
-  }, []);
-
-  useEffect(() => {
-    proofsRef.current = proofs;
-  }, [proofs]);
-  useEffect(
-    () => () => {
-      proofsRef.current.forEach((proof) => URL.revokeObjectURL(proof.previewUrl));
-    },
-    []
-  );
-
-  function clearProofs() {
-    setProofs((current) => {
-      current.forEach((proof) => URL.revokeObjectURL(proof.previewUrl));
-      return [];
-    });
-    if (fileInputRef.current) fileInputRef.current.value = '';
-  }
-
-  function addProofs(files: File[]) {
-    setError('');
-    const remaining = 3 - proofsRef.current.length;
-    if (!remaining) {
-      setError('You can submit up to three proof images.');
-      return;
-    }
-    const selected = files.slice(0, remaining);
-    const invalid = selected.find(
-      (file) =>
-        file.size === 0 ||
-        file.size > 5 * 1024 * 1024 ||
-        !['image/jpeg', 'image/png', 'image/webp'].includes(file.type)
-    );
-    if (invalid) {
-      setError('Choose JPG, PNG, or WebP images smaller than 5 MB each.');
-      return;
-    }
-    if (files.length > remaining)
-      setMessage(`Only the first ${remaining} image(s) were added; a submission can contain at most three.`);
-    setProofs((current) => [
-      ...current,
-      ...selected.map((file) => ({ file, previewUrl: URL.createObjectURL(file) })),
-    ]);
-  }
-
-  async function lookup(event: React.FormEvent) {
-    event.preventDefault();
-    setError('');
-    setMessage('');
-    setLoading(true);
+  function resetMember() {
     setMember(null);
     setChallengeId('');
     setVerificationToken('');
     setVerificationCode('');
     setDevCode('');
-    clearProofs();
+    setProof(null);
+  }
+
+  async function lookup(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError('');
+    setMessage('');
+    resetMember();
+    setLoading(true);
     try {
       const response = await fetch('/api/member-fee/lookup', {
         method: 'POST',
@@ -143,7 +67,10 @@ export default function MemberFeeForm({
         body: JSON.stringify({ email }),
       });
       const data = await response.json();
-      if (!response.ok) return setError(data.error ?? 'Lookup failed.');
+      if (!response.ok) {
+        setError(data.error ?? 'Lookup failed.');
+        return;
+      }
       setChallengeId(data.challengeId);
       setDevCode(data.devCode ?? '');
       setMessage(data.message);
@@ -154,7 +81,7 @@ export default function MemberFeeForm({
     }
   }
 
-  async function verify(event: React.FormEvent) {
+  async function verify(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError('');
     setMessage('');
@@ -166,10 +93,13 @@ export default function MemberFeeForm({
         body: JSON.stringify({ challengeId, code: verificationCode }),
       });
       const data = await response.json();
-      if (!response.ok) return setError(data.error ?? 'Verification failed.');
+      if (!response.ok) {
+        setError(data.error ?? 'Verification failed.');
+        return;
+      }
       setVerificationToken(data.verificationToken);
       setMember(data.member);
-      setMessage('Email verified. Your payment instructions and status are below.');
+      setMessage('Email verified. Complete the transfer, then upload the receipt below.');
     } catch {
       setError('We could not verify the code. Check your connection and retry.');
     } finally {
@@ -177,89 +107,106 @@ export default function MemberFeeForm({
     }
   }
 
+  function chooseProof(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0] ?? null;
+    event.target.value = '';
+    setError('');
+    setMessage('');
+    if (!file) return;
+    if (file.size === 0 || file.size > MAX_PROOF_BYTES || !PROOF_TYPES.includes(file.type)) {
+      setProof(null);
+      setError('Choose one JPG, PNG, or WebP image smaller than 5 MB.');
+      return;
+    }
+    setProof(file);
+  }
+
   async function copyReference() {
     if (!member) return;
     try {
       await navigator.clipboard.writeText(member.reference_code);
-      setMessage('Reference code copied. Paste it into your transfer description.');
+      setMessage('Reference copied. Use it in your bank transfer description.');
     } catch {
-      setError('Copy is unavailable in this browser. Select and copy the code manually.');
+      setError('Copy is unavailable. Select and copy the reference manually.');
     }
   }
 
-  async function submit(event: React.FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!member) return;
-    setError('');
-    setMessage('');
-    if (!proofs.length) {
-      setError('Choose at least one transfer proof image.');
+    if (!member || !proof) {
+      setError('Choose your transfer receipt before submitting.');
       return;
     }
+
+    setError('');
+    setMessage('');
     setLoading(true);
-    setUploadProgress(0);
     const form = new FormData();
     form.set('challengeId', challengeId);
     form.set('verificationToken', verificationToken);
     form.set('fullName', member.full_name);
     if (member.latest_rejected_submission_id)
       form.set('resubmissionOfSubmissionId', member.latest_rejected_submission_id);
-    proofs.forEach((proof) => form.append('proof', proof.file, proof.file.name));
+    form.set('proof', proof, proof.name);
+
     try {
-      const { status, data } = await uploadFormData(form, setUploadProgress);
-      if (status < 200 || status >= 300) {
-        setError(String(data.error ?? 'The proof could not be submitted. Retry with the same selected images.'));
+      const response = await fetch('/api/member-fee/submit', {
+        method: 'POST',
+        body: form,
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        setError(data.error ?? 'The receipt could not be submitted.');
         return;
       }
-      setUploadProgress(100);
-      setMessage(
-        `Submitted successfully. Your reference code is ${String(data.referenceCode ?? member.reference_code)}. EBMB will compare your proof with the actual bank transaction.`
-      );
-      setMember({
-        ...member,
-        effective_status: 'pending',
-        rejection_reason: null,
-        latest_rejected_submission_id: null,
-        resubmission_requested_at: null,
-      });
-      clearProofs();
-    } catch (uploadError) {
-      setError(
-        uploadError instanceof Error
-          ? uploadError.message
-          : 'The proof could not be submitted. Retry with the same selected images.'
-      );
+      window.location.assign('/thank-you');
+    } catch {
+      setError('The receipt could not be submitted. Check your connection and retry.');
     } finally {
       setLoading(false);
-      setUploadProgress(null);
     }
   }
 
-  const effectiveCollectionStatus = member?.collection_status ?? collectionStatus;
+  const activeCollectionStatus = member?.collection_status ?? collectionStatus;
+  const canResubmit = Boolean(
+    member?.effective_status === 'rejected' &&
+      member.latest_rejected_submission_id &&
+      member.resubmission_requested_at
+  );
+  const collectionClosed = activeCollectionStatus !== 'open' && !canResubmit;
 
   return (
-    <Card className="border-brand-light-blue/25 bg-card/95 text-card-foreground shadow-brand-light-blue/10 shadow-xl ring-1 ring-brand-light-blue/10 backdrop-blur-sm">
+    <Card>
       <CardHeader>
-        <CardTitle>Verify and submit proof</CardTitle>
+        <CardTitle>Submit your payment</CardTitle>
         <CardDescription>
-          Use your Oldbies or Newbies email. We will send a one-time code to
-          confirm that you own the address.
+          Look up the email on your member record. We verify the address before
+          accepting a receipt for that member.
         </CardDescription>
       </CardHeader>
-      <CardContent className="space-y-5">
-        <form onSubmit={lookup} className="flex flex-col gap-3 sm:flex-row">
-          <Input
-            type="email"
-            required
-            autoComplete="email"
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            placeholder="you@example.com"
-          />
-          <Button className="w-full whitespace-nowrap sm:w-auto" disabled={loading}>
-            Look up
-          </Button>
-        </form>
+      <CardContent className="space-y-6">
+        <section className="space-y-3">
+          <p className="font-semibold text-sm">1. Look up your email</p>
+          <form onSubmit={lookup} className="flex flex-col gap-3 sm:flex-row">
+            <Input
+              type="email"
+              required
+              autoComplete="email"
+              value={email}
+              disabled={loading || Boolean(member)}
+              onChange={(event) => setEmail(event.target.value)}
+              placeholder="you@example.com"
+            />
+            <Button
+              type="submit"
+              disabled={loading}
+              className="shrink-0 whitespace-nowrap sm:w-auto"
+            >
+              Look up
+            </Button>
+          </form>
+        </section>
+
         {error && (
           <Alert variant="destructive" role="alert">
             <AlertDescription>{error}</AlertDescription>
@@ -270,15 +217,14 @@ export default function MemberFeeForm({
             <AlertDescription>{message}</AlertDescription>
           </Alert>
         )}
+
         {challengeId && !member && (
           <form
             onSubmit={verify}
-            className="space-y-3 rounded-xl border border-brand-light-yellow/30 bg-brand-light-yellow/10 p-4"
+            className="space-y-3 rounded-xl border border-brand-light-yellow/40 bg-brand-light-yellow/10 p-4"
           >
-            <div>
-              <Label className="block leading-5" htmlFor="verificationCode">
-                Verification code
-              </Label>
+            <div className="space-y-2">
+              <Label htmlFor="verificationCode">2. Enter the code sent to your email</Label>
               <Input
                 id="verificationCode"
                 inputMode="numeric"
@@ -291,145 +237,92 @@ export default function MemberFeeForm({
                 placeholder="123456"
               />
               {devCode && (
-                <p className="mt-2 text-muted-foreground text-xs">
+                <p className="text-muted-foreground text-xs">
                   Local development code: <strong>{devCode}</strong>
                 </p>
               )}
             </div>
-            <Button disabled={loading} type="submit" className="w-full">
+            <Button type="submit" disabled={loading} className="w-full">
               Verify email
             </Button>
           </form>
         )}
+
         {member && (
-          <div className="space-y-4 rounded-xl border border-brand-light-blue/20 bg-brand-light-blue/5 p-4">
+          <section className="space-y-4 border-t border-border pt-6">
+            <p className="font-semibold text-sm">3. Transfer and upload</p>
             <div>
-              <p className="text-muted-foreground text-sm">Hello</p>
-              <p className="font-semibold text-xl">{member.full_name}</p>
               <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
-                <code className="min-w-0 break-all rounded-md bg-background px-3 py-2 font-mono text-primary text-sm">
+                <code className="break-all rounded-md bg-muted px-3 py-2 font-mono text-primary text-sm">
                   {member.reference_code}
                 </code>
-                <Button type="button" variant="outline" onClick={() => void copyReference()}>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => void copyReference()}
+                >
                   Copy reference
                 </Button>
               </div>
               <p className="mt-2 text-muted-foreground text-xs">
-                Put this reference in your bank transfer description. It is not a
-                bank transaction ID.
+                Put this code in the bank transfer description.
               </p>
             </div>
+
             {member.effective_status === 'confirmed' ? (
               <p className="font-medium text-emerald-700 dark:text-emerald-300">
-                Your membership fee has been confirmed after EBMB matched the
-                uploaded proof with the bank transaction.
+                Your member fee is confirmed.
               </p>
             ) : member.effective_status === 'pending' ? (
               <p className="font-medium text-amber-700 dark:text-amber-300">
-                Your proof is awaiting EBMB&apos;s two-source bank verification.
+                Your receipt is waiting for admin review.
               </p>
-            ) : effectiveCollectionStatus !== 'open' &&
-              !(member.effective_status === 'rejected' &&
-                member.latest_rejected_submission_id &&
-                member.resubmission_requested_at) ? (
+            ) : collectionClosed ? (
               <p className="font-medium text-destructive">
-                This collection is closed. EBMB has not requested another proof
-                for this submission.
+                This payment collection is closed and no new receipt is requested.
               </p>
             ) : (
               <form onSubmit={submit} className="space-y-4">
-                {effectiveCollectionStatus === 'closed' && (
-                  <Alert>
-                    <AlertDescription>
-                      EBMB requested a replacement for your existing submission.
-                      This upload will not create a new payment obligation.
-                    </AlertDescription>
-                  </Alert>
-                )}
                 {member.effective_status === 'rejected' && (
                   <Alert variant="destructive">
-                    <AlertDescription>
-                      <strong>Resubmission requested.</strong>{' '}
-                      {member.rejection_reason ??
-                        'EBMB requested a clearer or corrected transfer proof.'}
+                    <AlertDescription className="space-y-2">
+                      <strong className="block">New receipt requested.</strong>
+                      {member.rejection_reason && (
+                        <span className="block border-destructive/20 border-t pt-2">
+                          {member.rejection_reason}
+                        </span>
+                      )}
                     </AlertDescription>
                   </Alert>
                 )}
-                <p className="rounded-lg border border-border bg-background/70 p-3 text-sm">
-                  Submitting as <strong>{member.full_name}</strong>. Upload the
-                  confirmation screen or photo shown by your banking app.
+                <p className="rounded-lg border border-border bg-muted/40 p-3 text-sm">
+                  Transfer <strong>{member.fee_amount_vnd.toLocaleString('vi-VN')} ₫</strong>{' '}
+                  to the account shown above, then upload the confirmation image.
                 </p>
                 <div className="space-y-2">
-                  <Label className="block leading-5" htmlFor="proof">
-                    Transfer proof (up to 3 JPG, PNG, or WebP images; 5 MB each)
-                  </Label>
+                  <Label htmlFor="proof">Bank transfer receipt</Label>
                   <Input
-                    ref={fileInputRef}
                     id="proof"
-                    name="proof"
                     type="file"
                     accept="image/jpeg,image/png,image/webp"
-                    multiple
-                    onChange={(event) => {
-                      addProofs(Array.from(event.target.files ?? []));
-                      event.currentTarget.value = '';
-                    }}
+                    onChange={chooseProof}
                   />
                   <p className="text-muted-foreground text-xs">
-                    Your phone can choose a screenshot, camera image, or gallery
-                    image. You can review or remove every image before upload.
+                    One JPG, PNG, or WebP image up to 5 MB.
                   </p>
+                  {proof && (
+                    <p className="rounded-md bg-muted px-3 py-2 text-sm">
+                      Selected: <strong>{proof.name}</strong>
+                    </p>
+                  )}
                 </div>
-                {proofs.length > 0 && (
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    {proofs.map((proof, index) => (
-                      <div
-                        key={proof.previewUrl}
-                        className="overflow-hidden rounded-xl border border-border bg-background"
-                      >
-                        <img
-                          src={proof.previewUrl}
-                          alt={`Selected proof ${index + 1}`}
-                          className="h-44 w-full object-cover"
-                        />
-                        <div className="flex items-center justify-between gap-2 p-3 text-xs">
-                          <span className="min-w-0 truncate">{proof.file.name}</span>
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            onClick={() =>
-                              setProofs((current) => {
-                                const removed = current[index];
-                                if (removed) URL.revokeObjectURL(removed.previewUrl);
-                                return current.filter((_, itemIndex) => itemIndex !== index);
-                              })
-                            }
-                          >
-                            Remove
-                          </Button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-                {uploadProgress !== null && (
-                  <div aria-live="polite" className="space-y-2">
-                    <p className="text-sm">Uploading proof: {uploadProgress}%</p>
-                    <div className="h-2 overflow-hidden rounded-full bg-muted">
-                      <div
-                        className="h-full rounded-full bg-brand-light-blue transition-all"
-                        style={{ width: `${uploadProgress}%` }}
-                      />
-                    </div>
-                  </div>
-                )}
-                <Button type="submit" disabled={loading} className="w-full">
-                  {loading ? 'Uploading proof…' : 'Submit proof for EBMB review'}
+                <Button type="submit" disabled={loading || !proof} className="w-full">
+                  {loading ? 'Submitting…' : 'Submit receipt'}
                 </Button>
               </form>
             )}
-          </div>
+          </section>
         )}
       </CardContent>
     </Card>

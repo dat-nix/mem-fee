@@ -10,16 +10,16 @@
 - **Collection:** `STAGING PILOT — Synthetic Collection 01`, fake fee/deadline/receiving-account values. No real transfer or real bank/QR.
 - **Proofs:** Generated test images marked `STAGING TEST ONLY — NOT A BANK RECEIPT`; no copied receipt or production image.
 - **Fake transaction details:** Use IDs/locators prefixed `STAGING-ONLY-`. Do not enter actual bank references or imply money was received.
-- **Email:** SES sandbox/isolated sender and controlled test inboxes only. Member challenge email uses the app's SES path; manager login magic link uses Supabase Auth email configuration.
+- **Email:** Resend isolated sender and controlled test inboxes only. Member challenge email uses the app's Resend path; manager login magic link uses Supabase Auth email configuration.
 
 Record each result, date/time in Asia/Ho_Chi_Minh, build commit, browser/device, actor, case ID, expected/actual behavior, and redacted evidence. Stop if an email reaches an unapproved recipient.
 
 ## Script 0 — preflight and isolation
 
 1. Compare staging Supabase project ref and URL with the staging inventory; second operator confirms neither is production.
-2. Confirm hosting environment has staging-only Supabase keys, verification secret, SES identity and Redis token. Verify secrets are not in browser network/build artifacts.
+2. Confirm hosting environment has staging-only Supabase keys, verification secret, Resend API key/sender and Redis token. Verify secrets are not in browser network/build artifacts.
 3. Confirm `BASE_URL` is the staging HTTPS origin; Supabase Auth Site URL/redirects match it; signup is disabled; private `member-fee-proofs` bucket exists.
-4. Confirm SES recipients are controlled and allowed, and Upstash is a dedicated staging database.
+4. Confirm Resend recipients are controlled and allowed, and Upstash is a dedicated staging database.
 5. Confirm no production data was restored/imported. Verify migration list reaches `20261115080000` and migration dry run has no remaining SQL.
 6. Capture a pre-pilot backup and establish the separate scratch restore project. If isolation, backup artifact or email recipient scope is uncertain, stop.
 
@@ -89,17 +89,17 @@ These are synthetic state-transition tests, not evidence of real money or bank i
 
 ## Script 6 — reminders and failure recovery
 
-Use only synthetic member aliases and SES sandbox recipients.
+Use only synthetic member aliases and controlled Resend test recipients.
 
 1. Preview `unpaid`, `pending`, and `rejected` reminder categories. Confirm recipient set contains only current eligible synthetic records and no confirmed member.
 2. Have Manager A send a reminder to one unpaid test member. Verify only the selected recipient receives it and message URL/reference/category are accurate.
 3. Confirm Member 01's payment, then preview/send another unpaid reminder for that member. Expect the member excluded server-side even if the preview is stale.
 4. Two managers simultaneously attempt the same member/category reminder. Expect only one claim/send; verify cooldown and audit.
-5. Cause one definite provider rejection in an SES test configuration. Confirm failure is recorded and visible; retry only after an explicit safe path.
-6. Simulate timeout/ambiguous outcome. Confirm status becomes `unknown`/unresolved and is not automatically resent. Verify a manager can reconcile with documented SES evidence and reason. Test accepted-send/failed-finish recovery only in isolated test infrastructure; otherwise mark unverified.
+5. Cause one definite provider rejection in a Resend test configuration. Confirm failure is recorded and visible; retry only after an explicit safe path.
+6. Simulate timeout/ambiguous outcome. Confirm status becomes `unknown`/unresolved and is not automatically resent. Verify a manager can reconcile with documented Resend evidence and reason. Test accepted-send/failed-finish recovery only in isolated test infrastructure; otherwise mark unverified.
 7. Verify rejected/resubmission reminders point to the requested correction. Verify no “unpaid” reminder reaches a confirmed member.
 
-**Pass:** Eligibility is rechecked at claim time, confirmed members are excluded, concurrent cooldown cannot be bypassed, failures/unknown outcomes are recorded, no automatic duplicate retry. Record SES’s at-least-once boundary as a residual risk.
+**Pass:** Eligibility is rechecked at claim time, confirmed members are excluded, concurrent cooldown cannot be bypassed, failures/unknown outcomes are recorded, no automatic duplicate retry. Record Resend’s at-least-once boundary as a residual risk.
 
 ## Script 7 — historical report/export and audit
 
@@ -145,7 +145,7 @@ EBMB must personally verify and initial the evidence for:
 - Reminder target preview, message tone, recipients and no reminder to confirmed members.
 - Vietnamese/mobile wording, phone camera/gallery behavior and accessibility/readability.
 - Report totals/CSV usability and retention/closure expectations.
-- Restore evidence and who owns unresolved SES `unknown` delivery attempts.
+- Restore evidence and who owns unresolved Resend `unknown` delivery attempts.
 
 ## Exit criteria
 

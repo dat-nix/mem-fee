@@ -49,7 +49,7 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         error:
-          'Please check your details and submit one to three JPG, PNG, or WebP images up to 5 MB each.',
+          'Please check your details and submit one JPG, PNG, or WebP image up to 5 MB.',
       },
       { status: 400 }
     );

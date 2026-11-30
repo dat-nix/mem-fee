@@ -25,10 +25,17 @@ bun dev.
 
 ## Deployment
 
-Deploy this project as its own Next.js application. Set `BASE_URL` to its
-public origin and configure the Supabase, email, and Redis variables from
-`.env.example`. Apply the Member Fee migrations in `supabase/migrations`
-to the Supabase project before deploying. Grant manager access by inserting
+Deploy this project as its own Next.js application. The included
+`netlify.toml` uses Bun and the Next.js build command. Set `BASE_URL` to the
+Netlify production URL and configure the Supabase, Resend, and Upstash
+variables from `.env.example`.
+
+Use a verified Resend sending domain for `SOURCE_EMAIL`, set
+`MEMBER_FEE_EMAIL_ENABLED=true`, and configure the same provider as custom
+SMTP for Supabase Auth so admin magic links can reach real addresses.
+
+Apply the Member Fee migrations in `supabase/migrations` to the hosted
+Supabase project before deploying. Grant manager access by inserting
 authorized Supabase user IDs into `public.member_fee_managers` with
 `enabled = true`.
 

@@ -567,7 +567,7 @@ atomic before treating the workflow as financially authoritative.
 - The audit did not create a second local user, so ordinary-authenticated-user
   behavior was verified statically and through database policy inspection, not
   by an authenticated HTTP session.
-- Provider-side SES behavior, email deliverability, production cookie
+- Provider-side Resend behavior, email deliverability, production cookie
   attributes, reverse-proxy header handling, and WAF limits were not visible
   in the repository and must be verified in deployment configuration.
 - No production endpoint, real member data, real email, destructive migration,
@@ -587,7 +587,7 @@ deployment.
 | MF-002 generic rate limiting | **PARTIALLY FIXED** | All APIs shared one IP mutation profile and public operations had no identity-aware limiter | Member Fee proxy policy, upload body allowance, existing OTP email/IP and failed-verification controls; security tests and local bounded checks passed | Existing abuse helper falls back to process memory if Redis is unavailable; trusted proxy header handling must be verified in deployment |
 | MF-003 lookup privacy/enumeration | **FIXED** | Lookup returned semester/member identity and status before ownership verification | Lookup now returns only opaque challenge ID and generic message; member data appears after code verification; actual HTTP response verified locally | Timing and the fact of a code-delivery attempt can still be studied; provider/edge controls remain relevant |
 | MF-004 broad Storage insert policy | **FIXED** | Existing global authenticated `WITH CHECK (true)` policy also covered the Member Fee bucket | Forward migration recreates the shared policy with `bucket_id <> 'member-fee-proofs'`; Member Fee remains server-side/private; local policy catalog verified | Authenticated non-manager upload still needs a real second-user HTTP test before remote deployment |
-| MF-005 review/retry races | **FIXED** | Read-then-write review and unrestricted retry were not compare-and-set | Atomic review RPC; `sending` claim/finalize RPCs; stale claim recovery; direct RPC behavior verified locally; no real email sent | SES/provider ambiguity is at-least-once and may require manual recovery |
+| MF-005 review/retry races | **FIXED** | Read-then-write review and unrestricted retry were not compare-and-set | Atomic review RPC; `sending` claim/finalize RPCs; stale claim recovery; direct RPC behavior verified locally; no real email sent | Resend/provider ambiguity is at-least-once and may require manual recovery |
 | MF-006 cross-column email race | **FIXED** | Trigger `EXISTS` check was not an atomic cross-column uniqueness constraint | Normalized `(semester_id,email)` registry with unique primary key and trigger; migration backfill checks conflicts | Concurrent import test should be repeated against the approved production-like Postgres version |
 | MF-007 CSV resource exhaustion | **FIXED** | Parser had only a total file-size limit | Bounded bytes, 5,000 rows, 2,000-character fields, and unterminated-quote rejection; adversarial parser tests pass | Generic proxy and runtime body limits still need deployment verification |
 | MF-008 active-semester race | **FIXED** | Route read active semester and wrote later without an atomic recheck | Atomic submission RPC locks/rechecks active semester and consumes challenge with insert/status update | Operational policy for in-flight requests during a semester switch should be documented |

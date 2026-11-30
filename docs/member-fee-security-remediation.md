@@ -81,8 +81,8 @@ submission tokens, so older codes and tokens cannot be used after a resend.
 
 For local development with `MEMBER_FEE_EMAIL_ENABLED=false`, the server
 returns `devCode` only when `NODE_ENV=development`. This branch must never be
-enabled in production. Production requires the existing SES configuration or
-an intentionally configured compatible provider.
+enabled in production. Production requires the Resend configuration in
+`.env.example` or another intentionally configured compatible provider.
 
 ### Database boundary
 
@@ -160,9 +160,9 @@ Before production:
    migration; do not delete or silently rewrite members.
 3. Set a strong server-only `MEMBER_FEE_VERIFICATION_SECRET`. Do not expose it
    through `NEXT_PUBLIC_*` variables.
-4. Configure SES sender, region, credentials/role, and verified recipient
-   domains. Keep `MEMBER_FEE_EMAIL_ENABLED=false` until delivery has been
-   tested with an approved non-production provider or mailbox.
+4. Configure a Resend API key and a verified sender domain. Keep
+   `MEMBER_FEE_EMAIL_ENABLED=false` until delivery has been tested with an
+   approved non-production sender or mailbox.
 5. Verify the production edge overwrites client forwarding headers and that
    Upstash Redis is configured for the shared limiter. The existing abuse
    package falls back to process memory when Redis is unavailable; this is

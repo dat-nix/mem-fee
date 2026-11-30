@@ -20,7 +20,7 @@ insert policy now excludes it.
 
 The remediation is not fully deployment-verified. Local evidence does not
 include a second authenticated test identity, a submission/semester-switch race
-test, real SES/InBucket delivery, or production edge configuration. Bounded
+test, real Resend/InBucket delivery, or production edge configuration. Bounded
 database race checks for review, notification claims, and email uniqueness did
 pass. Rate limiting is distributed only when Upstash is configured; the
 application-level abuse helpers fall back to process memory when Redis is
@@ -228,7 +228,7 @@ Checks:
   inspection and bounded local checks.
 - Two concurrent review actions and two concurrent retry requests: **NOT
   TESTED**; no multi-session race harness was run.
-- SES timeout/provider acceptance behavior: **NOT TESTED**; email was disabled.
+- Resend timeout/provider acceptance behavior: **NOT TESTED**; email was disabled.
 
 The documented at-least-once semantics are accurate. If a provider accepts a
 message and the final state update fails, a later retry can duplicate delivery.
@@ -499,7 +499,7 @@ not independently certified for production yet.
 Required before production approval:
 
 1. Configure and verify a strong server-only `MEMBER_FEE_VERIFICATION_SECRET`.
-2. Configure SES or an approved local/staging mail adapter and test rejection
+2. Configure Resend or an approved local/staging mail adapter and test rejection
    and verification email delivery without real member mailboxes.
 3. Verify Upstash/Redis shared limiter behavior and that the deployment edge
    overwrites client-supplied forwarding headers.

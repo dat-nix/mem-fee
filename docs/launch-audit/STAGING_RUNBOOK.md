@@ -5,7 +5,7 @@
 ## Safety rules
 
 1. Create a new Supabase project and web deployment explicitly named `member-fee-staging`. Confirm its project ref and HTTPS URL with a second operator before linking or running any remote command.
-2. Never link this checkout to production. Never use production URLs, API keys, database passwords, SES credentials, Redis tokens, real member roster, real bank details, real QR codes, or proof images.
+2. Never link this checkout to production. Never use production URLs, API keys, database passwords, Resend credentials, Redis tokens, real member roster, real bank details, real QR codes, or proof images.
 3. Use only the synthetic CSV in `synthetic-member-roster.csv`, replacing its reserved `.invalid` email addresses with individually controlled staging aliases before import. Do not use club members' personal emails.
 4. Use a clearly fake receiving account and synthetic transaction records. Do not transfer money. Put `STAGING TEST ONLY — NO REAL TRANSFER` in the fake bank description and all generated proof images. No staged payment state represents real funds.
 5. Never run `supabase db reset`, `migration down`, `migration repair`, or destructive SQL against a hosted environment. Never use a production project ref in a command.
@@ -36,7 +36,7 @@ The staging push follows Supabase's [database migration deployment guide](https:
 
 - Staging Supabase project and a separately named scratch Supabase project for restore verification.
 - Staging web host with HTTPS and a protected preview/staging URL.
-- Staging AWS SES sender and controlled test inboxes; SES sandbox or isolated account preferred.
+- Staging Resend sender domain and controlled test inboxes; isolated API key preferred.
 - Separate Upstash Redis REST database.
 - Supabase CLI matching the repository toolchain, Bun, and `psql`/`pg_dump` only if doing an approved logical backup.
 - Two EBMB testers, two controlled manager mailboxes, 12 controlled member aliases, one developer/operator and a second-person migration reviewer.
@@ -52,7 +52,7 @@ From the reviewed release commit, run `bun install --frozen-lockfile`, `bun test
 2. Confirm the staging project is empty of imported production data. Do not restore or clone production.
 3. Set Auth Site URL to the exact staging origin; add only required HTTPS staging redirects. Keep public signup disabled. Configure isolated Auth email delivery for manager magic links.
 4. Configure the staging secrets listed in [`STAGING_ENV_CHECKLIST.md`](STAGING_ENV_CHECKLIST.md). `MEMBER_FEE_EMAIL_ENABLED` stays false until the sender and recipient allowlist are checked; then set true for the pilot.
-5. Create a separate Upstash database and confirm an isolated staging SES identity/permissions. Attach credentials through the host's secret manager or workload identity.
+5. Create a separate Upstash database and confirm an isolated staging Resend domain/API key. Attach credentials through the host's secret manager.
 6. Create the web staging deployment from the intended release commit. Set `BASE_URL` to its exact HTTPS origin and verify TLS/cookie settings. Ensure no production alias is attached.
 7. Add `SUPABASE_SERVICE_KEY` server-side only. Confirm it is absent from client chunks, build logs, browser network responses and source maps. Check all `NEXT_PUBLIC_*` values point to staging.
 
@@ -104,14 +104,14 @@ Use these synthetic role labels; the `.invalid` addresses are placeholders and m
 1. Deploy the same reviewed commit used for the database migration. Avoid source edits in the middle of a pilot.
 2. Confirm startup and `/` respond over staging HTTPS. Test manager login, member lookup, proof access and admin APIs; retain status and redacted logs.
 3. Confirm production-mode rate limiting uses the dedicated Upstash Redis. Temporarily make Redis unavailable only if an approved controlled outage test is planned; expected behavior is fail closed in production mode.
-4. Enable test SES delivery only after inbox allowlist and sender checks. Verify one challenge email and one admin-triggered reminder before continuing.
+4. Enable test Resend delivery only after inbox allowlist and sender checks. Verify one challenge email and one admin-triggered reminder before continuing.
 
 ## Rollback and recovery
 
 ### Application rollback
 
 - Roll the web deployment back only to an artifact explicitly reviewed as compatible with the already-applied schema/RPC signatures. Several migrations replace functions and change RPC signatures, so an older artifact may not be compatible. Prefer a forward application fix if compatibility is uncertain. Do not reverse migrations automatically.
-- Disable `MEMBER_FEE_EMAIL_ENABLED` immediately if incorrect recipients, wrong links, excessive retries, or delivery ambiguity occurs. This stops app-initiated SES sends; it does not revoke already accepted email.
+- Disable `MEMBER_FEE_EMAIL_ENABLED` immediately if incorrect recipients, wrong links, excessive retries, or delivery ambiguity occurs. This stops app-initiated Resend sends; it does not revoke already accepted email.
 - Keep the pilot collection open or close it through the manager UI if member submissions should stop. Closing does not remove existing submissions and does not prevent review. Do not delete test submissions during evidence collection.
 
 ### Database rollback/recovery
@@ -132,9 +132,9 @@ Run every case in [`STAGING_TEST_PLAN.md`](STAGING_TEST_PLAN.md). Any P1 failure
 
 ## Known blockers before pilot sign-off
 
-- No actual staging project, host, SES sender/inboxes, Upstash instance or restore destination has been provisioned or verified as part of this preparation.
+- No actual staging project, host, Resend sender/inboxes, Upstash instance or restore destination has been provisioned or verified as part of this preparation.
 - CSV preview/commit has local consistency evidence; its migration, service-role RPC revocations, actor binding and stale-revision behavior have not yet been checked in hosted staging.
 - Manual fallback locators cannot guarantee unique real bank-transaction identity; EBMB must define a statement-row procedure and two-person confirmation. Ambiguous rows remain unconfirmed.
-- SES acceptance and database outcome recording are separate; an `unknown` attempt requires human provider-log reconciliation and may have at-least-once delivery risk.
+- Resend acceptance and database outcome recording are separate; an `unknown` attempt requires human provider-log reconciliation and may have at-least-once delivery risk.
 - Mobile viewports, storage policies, hosted RLS/manager identities, Auth redirects/log redaction, Redis fail-closed behavior, totals/backfill and restore have not been verified in a hosted staging environment.
 - No staging results exist yet. This runbook prepares, but does not complete, a staging pilot or authorize production launch.

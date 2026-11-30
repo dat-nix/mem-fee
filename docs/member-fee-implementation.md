@@ -52,7 +52,7 @@ Verified-but-unconsumed submission tokens are invalidated as well.
 Rejections are persisted before delivery is attempted. Delivery is disabled by
 default (`MEMBER_FEE_EMAIL_ENABLED=false`); failed notifications are retained
 with compare-and-set attempt states and can be retried from the admin
-dashboard. SES acceptance is recorded as sent, not as confirmed inbox delivery.
+dashboard. Resend acceptance is recorded as sent, not as confirmed inbox delivery.
 
 ## Deployment requirements
 
@@ -63,9 +63,10 @@ provision the existing `SUPABASE_SERVICE_KEY` server environment variable.
 Set a strong server-only `MEMBER_FEE_VERIFICATION_SECRET` in production; the
 service key fallback exists for backward-compatible local configuration only.
 For production rejection emails, set `MEMBER_FEE_EMAIL_ENABLED=true` and
-configure the AWS SES variables in `./.env.example`; keep it
-false for local development and use a mocked/Mailpit-compatible provider for
-verification. No real account number or member data belongs in source control.
+configure `RESEND_API_KEY`, `SOURCE_EMAIL`, and `SOURCE_NAME` from
+`./.env.example`; `SOURCE_EMAIL` must use a verified Resend domain. Keep it
+false for local development and use Mailpit for verification. No real account
+number or member data belongs in source control.
 
 Local Supabase setup and app checks:
 

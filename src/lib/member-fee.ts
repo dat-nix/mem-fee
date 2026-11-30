@@ -1,5 +1,4 @@
 import { createHmac, randomBytes, randomInt } from 'node:crypto';
-import { SESClient, SendEmailCommand } from '@aws-sdk/client-ses';
 import { createAdminClient, createClient } from '@/lib/supabase';
 import { checkRateLimit, clientIp } from '@/lib/rate-limit';
 
@@ -14,7 +13,7 @@ export const memberFeeLoginPath = (nextPath: string) =>
   `/login?nextUrl=${encodeURIComponent(nextPath)}`;
 
 export const MEMBER_FEE_CHALLENGE_TTL_SECONDS = 15 * 60;
-export const MEMBER_FEE_MAX_PROOFS = 3;
+export const MEMBER_FEE_MAX_PROOFS = 1;
 export const MEMBER_FEE_MAX_PROOF_BYTES = 5 * 1024 * 1024;
 export const MEMBER_FEE_BUSINESS_TIME_ZONE = 'Asia/Ho_Chi_Minh';
 const UUID_PATTERN =
@@ -76,7 +75,7 @@ export async function checkMemberFeeRateLimit(
   const policies =
     operation === 'lookup'
       ? [
-          [`lookup:ip:${ip}`, 5, 600],
+          [`lookup:ip:${ip}`, 10, 600],
           [`lookup:email:${normalizeFeeEmail(email ?? '')}`, 5, 600],
         ]
       : operation === 'verify'
@@ -396,25 +395,37 @@ export function parseBankConfirmationInput(
   };
 }
 
-function emailClient() {
-  return new SESClient({
-    region: process.env.AWS_REGION,
-    credentials:
-      process.env.AWS_ACCESS_KEY_ID && process.env.AWS_SECRET_ACCESS_KEY
-        ? {
-            accessKeyId: process.env.AWS_ACCESS_KEY_ID,
-            secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY,
-          }
-        : undefined,
-  });
-}
-
 function emailSource() {
   const source = process.env.SOURCE_EMAIL;
   if (!source) throw new Error('Member fee email configuration is incomplete');
   return process.env.SOURCE_NAME
     ? `${process.env.SOURCE_NAME} <${source}>`
     : source;
+}
+
+async function sendMemberFeeEmail(
+  recipient: string,
+  subject: string,
+  text: string
+) {
+  if (process.env.MEMBER_FEE_EMAIL_ENABLED !== 'true')
+    throw new Error('Member fee email delivery is disabled');
+  const apiKey = process.env.RESEND_API_KEY;
+  if (!apiKey) throw new Error('Member fee email configuration is incomplete');
+  const response = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      from: emailSource(),
+      to: [recipient],
+      subject,
+      text,
+    }),
+  });
+  if (!response.ok) throw new Error('Email provider rejected the message');
 }
 
 export async function sendMemberFeeRejectionEmail(
@@ -427,25 +438,14 @@ export async function sendMemberFeeRejectionEmail(
   reason: string,
   recipientOverride?: string | null
 ) {
-  if (process.env.MEMBER_FEE_EMAIL_ENABLED !== 'true')
-    throw new Error('Member fee email delivery is disabled');
   const recipient = recipientOverride ?? member.oldbies_email ?? member.newbies_email;
   if (!recipient)
     throw new Error('Member fee email configuration is incomplete');
   const link = process.env.BASE_URL ?? 'http://localhost:7804';
-  await emailClient().send(
-    new SendEmailCommand({
-      Source: emailSource(),
-      Destination: { ToAddresses: [recipient] },
-      Message: {
-        Subject: { Data: 'NCT: Membership fee proof requires resubmission' },
-        Body: {
-          Text: {
-            Data: `Hello ${member.full_name},\n\nYour submission ${member.reference_code} needs to be resubmitted. Reason: ${reason}\n\nOpen ${link} and upload new transfer proof.`,
-          },
-        },
-      },
-    })
+  await sendMemberFeeEmail(
+    recipient,
+    'NCT: Membership fee proof requires resubmission',
+    `Hello ${member.full_name},\n\nYour submission ${member.reference_code} needs to be resubmitted. Reason: ${reason}\n\nOpen ${link} and upload new transfer proof.`
   );
 }
 
@@ -455,8 +455,6 @@ export async function sendMemberFeeReminderEmail(
   recipient: string,
   category: 'unpaid' | 'pending' | 'rejected'
 ) {
-  if (process.env.MEMBER_FEE_EMAIL_ENABLED !== 'true')
-    throw new Error('Member fee email delivery is disabled');
   const action =
     category === 'rejected'
       ? 'submit updated transfer proof'
@@ -470,19 +468,10 @@ export async function sendMemberFeeReminderEmail(
         timeZone: MEMBER_FEE_BUSINESS_TIME_ZONE,
       }).format(new Date(collection.deadline_at))} (Asia/Ho_Chi_Minh).`
     : '';
-  await emailClient().send(
-    new SendEmailCommand({
-      Source: emailSource(),
-      Destination: { ToAddresses: [recipient] },
-      Message: {
-        Subject: { Data: 'NCT: Member fee reminder' },
-        Body: {
-          Text: {
-            Data: `Hello ${member.full_name},\n\nThis is a reminder for ${collection.name}. Please ${action}.${deadline}\n\nYour member payment reference is ${member.reference_code}. Open ${process.env.BASE_URL ?? 'http://localhost:7804'} to view payment instructions and your status.`,
-          },
-        },
-      },
-    })
+  await sendMemberFeeEmail(
+    recipient,
+    'NCT: Member fee reminder',
+    `Hello ${member.full_name},\n\nThis is a reminder for ${collection.name}. Please ${action}.${deadline}\n\nYour member payment reference is ${member.reference_code}. Open ${process.env.BASE_URL ?? 'http://localhost:7804'} to view payment instructions and your status.`
   );
 }
 
@@ -490,20 +479,9 @@ export async function sendMemberFeeVerificationEmail(
   recipient: string,
   code: string
 ) {
-  if (process.env.MEMBER_FEE_EMAIL_ENABLED !== 'true')
-    throw new Error('Member fee email delivery is disabled');
-  await emailClient().send(
-    new SendEmailCommand({
-      Source: emailSource(),
-      Destination: { ToAddresses: [recipient] },
-      Message: {
-        Subject: { Data: 'NCT: Verify your member fee submission' },
-        Body: {
-          Text: {
-            Data: `Your NCT member fee verification code is ${code}. It expires in 15 minutes. If you did not request this code, you can ignore this email.`,
-          },
-        },
-      },
-    })
+  await sendMemberFeeEmail(
+    recipient,
+    'NCT: Verify your member fee submission',
+    `Your NCT member fee verification code is ${code}. It expires in 15 minutes. If you did not request this code, you can ignore this email.`
   );
 }

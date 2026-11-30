@@ -18,15 +18,19 @@ export function Button({
   size = 'default',
   ...props
 }: ButtonHTMLAttributes<HTMLButtonElement> & {
-  variant?: 'default' | 'outline' | 'destructive';
+  variant?: 'default' | 'outline' | 'destructive' | 'inverse';
   size?: 'default' | 'sm';
 }) {
   return (
     <button
       className={classes(
-        'inline-flex min-h-10 items-center justify-center rounded-lg bg-primary px-4 py-2 font-medium text-primary-foreground text-sm transition hover:opacity-90 disabled:pointer-events-none disabled:opacity-50',
+        'inline-flex min-h-10 items-center justify-center rounded-lg px-4 py-2 font-medium text-sm transition disabled:pointer-events-none disabled:opacity-50',
+        variant === 'default' &&
+          'bg-primary text-primary-foreground hover:opacity-90',
         variant === 'outline' && 'border border-input bg-background text-foreground hover:bg-muted',
         variant === 'destructive' && 'bg-destructive text-white hover:bg-destructive/90',
+        variant === 'inverse' &&
+          'border border-brand-white/40 bg-transparent text-brand-white hover:bg-brand-white/10 hover:text-brand-white',
         size === 'sm' && 'min-h-8 rounded-md px-3 text-xs',
         className
       )}

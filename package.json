@@ -17,7 +17,6 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@aws-sdk/client-ses": "^3.1169.0",
     "@supabase/ssr": "^0.10.3",
     "@upstash/ratelimit": "^2.2.1",
     "@upstash/redis": "^1.41.0",

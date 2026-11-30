@@ -1,6 +1,6 @@
 # Seven-Day Launch Readiness Plan — After P1 Remediation
 
-**Status:** Code-level remediation and local Postgres race tests are complete. The plan below now focuses on validating the changes and closing remaining operational gaps. Seven days is conditional on staging, SES sandbox, Redis, database and EBMB access being available immediately. Verdict stays NO-GO until the pilot passes.
+**Status:** Code-level remediation and local Postgres race tests are complete. The plan below now focuses on validating the changes and closing remaining operational gaps. Seven days is conditional on staging, Resend, Redis, database and EBMB access being available immediately. Verdict stays NO-GO until the pilot passes.
 
 ## Day 1 — Review migration and operating rules
 
@@ -30,7 +30,7 @@
 
 **Completed locally:** Claim state is rechecked under lock; duplicate concurrent claims blocked; confirmed excluded; failed and unknown outcomes, cooldown and manager reconciliation tested. Ambiguous sends are not automatically retried.
 
-**Still needed:** Run with SES sandbox/test provider. Test definite rejection, network timeout, accepted send with failed database finish, bounce/rejection visibility and manual evidence-based resolution. Record who owns unresolved attempts.
+**Still needed:** Run with Resend/test provider. Test definite rejection, network timeout, accepted send with failed database finish, bounce/rejection visibility and manual evidence-based resolution. Record who owns unresolved attempts.
 
 **Acceptance:** No silent retry of an unknown result; definite failures can be safely retried after reconciliation; sent reminders remain in cooldown.
 

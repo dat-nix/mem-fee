@@ -64,7 +64,7 @@ export async function GET(request: Request) {
   let membersQuery = access.db
     .from('member_fee_members')
     .select(
-      '*, member_fee_submissions(id, status, submitted_at, confirmed_at, confirmed_by, rejected_at, rejected_by, rejection_reason, notification_state, notification_attempts, notification_error, fee_amount_vnd_snapshot, received_amount_vnd, member_fee_submission_proofs(id, position), member_fee_bank_transactions(id, receiving_bank_name, receiving_account_identity, bank_transaction_reference, statement_locator, statement_period_start, statement_period_end, transaction_occurred_at, received_amount_vnd, transfer_description, counterparty_information, admin_note, verified_by, verified_at, fallback_attested, verification_state, second_reviewed_by, second_reviewed_at))'
+      '*, member_fee_submissions(id, status, submitted_at, confirmed_at, confirmed_by, reopened_at, reopened_by, reopen_reason, rejected_at, rejected_by, rejection_reason, notification_state, notification_attempts, notification_error, fee_amount_vnd_snapshot, received_amount_vnd, member_fee_submission_proofs(id, position), member_fee_bank_transactions(id, receiving_bank_name, receiving_account_identity, bank_transaction_reference, statement_locator, statement_period_start, statement_period_end, transaction_occurred_at, received_amount_vnd, transfer_description, counterparty_information, admin_note, verified_by, verified_at, fallback_attested, verification_state, second_reviewed_by, second_reviewed_at))'
     )
     .eq('semester_id', semester.id)
     .order('full_name');
@@ -106,7 +106,7 @@ export async function GET(request: Request) {
     else membersQuery = membersQuery.in('id', [...matchingIds]);
   }
 
-  const [{ data: members, error: membersError }, { data: confirmations }, { data: auditEvents }] =
+  const [{ data: members, error: membersError }, { data: confirmations }] =
     await Promise.all([
       membersQuery,
       access.db
@@ -114,12 +114,6 @@ export async function GET(request: Request) {
         .select('received_amount_vnd')
         .eq('semester_id', semester.id)
         .eq('status', 'confirmed'),
-      access.db
-        .from('member_fee_admin_audit_events')
-        .select('id, action, entity_type, reason, created_at, member_id, submission_id')
-        .eq('semester_id', semester.id)
-        .order('created_at', { ascending: false })
-        .limit(30),
     ]);
   if (membersError)
     return NextResponse.json(
@@ -154,7 +148,6 @@ export async function GET(request: Request) {
         totalMembers === 0
           ? 0
           : Math.round(((counts.confirmed ?? 0) / totalMembers) * 100),
-      auditEvents: auditEvents ?? [],
     },
     { headers: { 'Cache-Control': 'private, no-store' } }
   );
@@ -170,13 +163,16 @@ export async function POST(request: Request) {
   const submissionId =
     typeof body?.submissionId === 'string' ? body.submissionId : '';
   const action = body?.action;
-  if (!isMemberFeeUuid(submissionId) || !['confirm', 'reject', 'finalize_fallback'].includes(action))
+  if (
+    !isMemberFeeUuid(submissionId) ||
+    !['confirm', 'reconfirm', 'reject', 'reopen', 'finalize_fallback'].includes(action)
+  )
     return NextResponse.json(
       { error: 'Invalid review request' },
       { status: 400 }
     );
 
-  if (action === 'confirm') {
+  if (action === 'confirm' || action === 'reconfirm') {
     const confirmation = parseBankConfirmationInput(body ?? {});
     if (!confirmation.value)
       return NextResponse.json(
@@ -184,21 +180,26 @@ export async function POST(request: Request) {
         { status: 400 }
       );
     const value = confirmation.value;
-    const { data, error } = await access.db.rpc('member_fee_confirm_submission', {
-      p_submission_id: submissionId,
-      p_admin_id: access.user.id,
-      p_bank_transaction_reference: value.bankTransactionReference || null,
-      p_statement_locator: value.statementLocator || null,
-      p_statement_period_start: value.statementPeriodStart || null,
-      p_statement_period_end: value.statementPeriodEnd || null,
-      p_transaction_occurred_at: value.transactionOccurredAt,
-      p_received_amount_vnd: value.receivedAmountVnd,
-      p_transfer_description: value.transferDescription,
-      p_counterparty_information: value.counterpartyInformation || null,
-      p_admin_note: value.adminNote || null,
-      p_comparison_confirmed: value.bankComparisonConfirmed,
-      p_fallback_attested: value.fallbackAttested,
-    });
+    const { data, error } = await access.db.rpc(
+      action === 'reconfirm'
+        ? 'member_fee_reconfirm_submission'
+        : 'member_fee_confirm_submission',
+      {
+        p_submission_id: submissionId,
+        p_admin_id: access.user.id,
+        p_bank_transaction_reference: value.bankTransactionReference || null,
+        p_statement_locator: value.statementLocator || null,
+        p_statement_period_start: value.statementPeriodStart || null,
+        p_statement_period_end: value.statementPeriodEnd || null,
+        p_transaction_occurred_at: value.transactionOccurredAt,
+        p_received_amount_vnd: value.receivedAmountVnd,
+        p_transfer_description: value.transferDescription,
+        p_counterparty_information: value.counterpartyInformation || null,
+        p_admin_note: value.adminNote || null,
+        p_comparison_confirmed: value.bankComparisonConfirmed,
+        p_fallback_attested: value.fallbackAttested,
+      }
+    );
     if (error || !data?.[0]) {
       const duplicateTransaction = error?.code === '23505' ||
         error?.message.includes('already associated');
@@ -206,14 +207,16 @@ export async function POST(request: Request) {
         {
           error: duplicateTransaction
             ? 'This bank transaction is already associated with another payment.'
-            : error?.message === 'Submission is no longer pending'
+            : error?.message === 'Submission is no longer pending' ||
+                error?.message === 'Submission is not awaiting a reopened review'
               ? error.message
               : 'Could not confirm payment.',
         },
         {
           status:
             duplicateTransaction ||
-            error?.message === 'Submission is no longer pending'
+            error?.message === 'Submission is no longer pending' ||
+            error?.message === 'Submission is not awaiting a reopened review'
               ? 409
               : 400,
         }
@@ -239,6 +242,31 @@ export async function POST(request: Request) {
       return NextResponse.json(
         { error: 'Could not complete the independent second review.' },
         { status: error?.message.includes('manager') ? 403 : 409 }
+      );
+    return NextResponse.json({ ok: true, review: data[0] });
+  }
+
+  if (action === 'reopen') {
+    const reason = typeof body?.reason === 'string' ? body.reason.trim() : '';
+    if (!reason || reason.length > 2000)
+      return NextResponse.json(
+        { error: 'A reopen reason is required.' },
+        { status: 400 }
+      );
+    const { data, error } = await access.db.rpc('member_fee_reopen_submission', {
+      p_submission_id: submissionId,
+      p_reason: reason,
+      p_admin_id: access.user.id,
+    });
+    if (error || !data?.[0])
+      return NextResponse.json(
+        {
+          error:
+            error?.message === 'Submission is no longer confirmed'
+              ? error.message
+              : 'Could not reopen this payment.',
+        },
+        { status: error?.message === 'Submission is no longer confirmed' ? 409 : 500 }
       );
     return NextResponse.json({ ok: true, review: data[0] });
   }
