@@ -250,12 +250,12 @@ export default function AdminDashboard() {
       });
       const data = await response.json();
       if (!response.ok) {
-        setError(data.error ?? 'CSV preview failed.');
+        setError(data.error ?? 'Roster preview failed.');
         return;
       }
       setImportPreview(data);
     } catch {
-      setError('CSV preview failed. Check your connection and retry.');
+      setError('Roster preview failed. Check your connection and retry.');
     } finally {
       setImportBusy(false);
     }
@@ -478,7 +478,7 @@ export default function AdminDashboard() {
         <Card className="mb-6">
           <CardHeader>
             <CardTitle>Member roster</CardTitle>
-            <CardDescription>Upload a CSV while the selected collection is a draft.</CardDescription>
+            <CardDescription>Upload a CSV or Excel file while the selected collection is a draft.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             {!canImport && (
@@ -489,7 +489,7 @@ export default function AdminDashboard() {
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
               <Input
                 type="file"
-                accept=".csv,text/csv"
+                accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                 disabled={!canImport || importBusy}
                 onChange={(event) => {
                   setSelectedFile(event.target.files?.[0] ?? null);
@@ -503,7 +503,7 @@ export default function AdminDashboard() {
                 disabled={!selectedFile || !canImport || importBusy}
                 onClick={() => void previewRoster()}
               >
-                Preview CSV
+                Preview file
               </Button>
               {importPreview?.canImport && importPreview.importToken && (
                 <Button

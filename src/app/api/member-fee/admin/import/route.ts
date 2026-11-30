@@ -10,6 +10,7 @@ import {
   MEMBER_FEE_CSV_HEADERS,
   MAX_MEMBER_FEE_CSV_BYTES,
   parseMemberFeeCsv,
+  parseMemberFeeXlsx,
   prepareMemberFeeImportRows,
 } from '@/lib/member-fee-csv';
 
@@ -31,7 +32,7 @@ function safeCommitError(error: { code?: string; message?: string }) {
   if (error.code === '55000')
     return {
       status: 409,
-      error: 'This preview expired, was replaced by a newer preview, or was already used. Preview the CSV again.',
+      error: 'This preview expired, was replaced by a newer preview, or was already used. Preview the roster file again.',
     };
   if (error.code === '42501')
     return { status: 403, error: 'You are no longer authorized to import this roster.' };
@@ -55,7 +56,7 @@ export async function POST(request: Request) {
 
   const contentLength = Number(request.headers.get('content-length'));
   if (Number.isFinite(contentLength) && contentLength > MAX_IMPORT_REQUEST_BYTES)
-    return NextResponse.json({ error: 'CSV request must be 5 MB or smaller.' }, { status: 413 });
+    return NextResponse.json({ error: 'Roster request must be 5 MB or smaller.' }, { status: 413 });
 
   const form = await request.formData().catch(() => null);
   if (!form)
@@ -80,14 +81,22 @@ export async function POST(request: Request) {
 
   const file = form.get('file');
   const semesterId = String(form.get('semesterId') ?? '');
+  const fileName = file instanceof File ? file.name.toLowerCase() : '';
+  const isCsv = fileName.endsWith('.csv');
+  const isXlsx = fileName.endsWith('.xlsx');
   if (!(file instanceof File) || !isMemberFeeUuid(semesterId))
     return NextResponse.json(
-      { error: 'CSV file and collection are required' },
+      { error: 'Roster file and collection are required' },
+      { status: 400 }
+    );
+  if (!isCsv && !isXlsx)
+    return NextResponse.json(
+      { error: 'Upload a .csv or .xlsx roster file.' },
       { status: 400 }
     );
   if (file.size <= 0 || file.size > MAX_MEMBER_FEE_CSV_BYTES)
     return NextResponse.json(
-      { error: 'CSV file must be between 1 byte and 5 MB' },
+      { error: 'Roster file must be between 1 byte and 5 MB' },
       { status: 413 }
     );
 
@@ -109,11 +118,15 @@ export async function POST(request: Request) {
   const bytes = await file.arrayBuffer();
   let csvRows: string[][];
   try {
-    const source = new TextDecoder('utf-8', { fatal: true }).decode(bytes).replace(/^\uFEFF/, '');
-    csvRows = parseMemberFeeCsv(source);
+    if (isXlsx) {
+      csvRows = await parseMemberFeeXlsx(bytes);
+    } else {
+      const source = new TextDecoder('utf-8', { fatal: true }).decode(bytes).replace(/^\uFEFF/, '');
+      csvRows = parseMemberFeeCsv(source);
+    }
   } catch (error) {
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : 'CSV could not be parsed.' },
+      { error: error instanceof Error ? error.message : 'Roster file could not be parsed.' },
       { status: 422 }
     );
   }
@@ -128,7 +141,7 @@ export async function POST(request: Request) {
     );
   if (csvRows.length === 0)
     return NextResponse.json(
-      { error: 'CSV must contain at least one member row' },
+      { error: 'Roster file must contain at least one member row' },
       { status: 422 }
     );
 
@@ -212,6 +225,6 @@ export async function POST(request: Request) {
     })),
     truncated: preparedRows.length > PREVIEW_ROW_LIMIT,
     correctionProcedure:
-      'Existing roster records are never overwritten. Correct the source CSV before previewing again, or use the explicit draft-roster correction workflow before opening the collection.',
+      'Existing roster records are never overwritten. Correct the source file before previewing again, or use the explicit draft-roster correction workflow before opening the collection.',
   });
 }

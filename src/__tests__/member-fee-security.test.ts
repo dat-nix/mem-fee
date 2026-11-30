@@ -1,7 +1,9 @@
 import { expect, it } from 'vitest';
 import {
   getMemberFeeImportFailureMessage,
+  MEMBER_FEE_CSV_HEADERS,
   MAX_MEMBER_FEE_CSV_ROWS,
+  normalizeMemberFeeSpreadsheetRows,
   parseMemberFeeCsv,
   prepareMemberFeeImportRows,
 } from '@/lib/member-fee-csv';
@@ -19,6 +21,16 @@ it('bounds Member Fee CSV rows and fields before import work', () => {
   expect(() => parseMemberFeeCsv('"unterminated')).toThrow(
     'unterminated quoted field'
   );
+});
+
+it('normalizes Excel roster headers and dates into the import shape', () => {
+  const rows = normalizeMemberFeeSpreadsheetRows([
+    ['No', 'Email (Oldbies)', 'Email (Newbies)', 'Full Name', 'DOB(dd/mm/year)', 'Role', 'Department', 'School', 'Major', 'Phone Number', 'Link Facebook', 'Note'],
+    ['1', 'member@example.test', '', 'Member One', new Date('2000-02-29T00:00:00.000Z'), 'Student', '', '', '', '', '', ''],
+  ]);
+
+  expect(rows[0]).toEqual(MEMBER_FEE_CSV_HEADERS);
+  expect(rows[1]?.[4]).toBe('2000-02-29');
 });
 
 it('rejects client-controlled external login destinations', () => {

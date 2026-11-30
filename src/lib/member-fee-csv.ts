@@ -1,3 +1,5 @@
+import readExcelFile from 'read-excel-file/node';
+
 export const MEMBER_FEE_CSV_HEADERS = [
   'No',
   'Email (Oldbies)',
@@ -19,6 +21,82 @@ export const MAX_MEMBER_FEE_CSV_FIELD_LENGTH = 2000;
 
 export const MEMBER_FEE_IMPORT_FAILURE_MESSAGE =
   'No records were imported. Check for duplicate emails, reference codes, or invalid roster values and try again.';
+
+type SpreadsheetCell = string | number | boolean | Date | null | undefined;
+
+const EXCEL_SERIAL_DATE_MIN = 1;
+const EXCEL_SERIAL_DATE_MAX = 100000;
+
+function spreadsheetCellToText(value: SpreadsheetCell, columnIndex: number) {
+  if (value === null || value === undefined) return '';
+  if (value instanceof Date) {
+    const year = value.getUTCFullYear();
+    const month = String(value.getUTCMonth() + 1).padStart(2, '0');
+    const day = String(value.getUTCDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  }
+  if (
+    columnIndex === 4 &&
+    typeof value === 'number' &&
+    value >= EXCEL_SERIAL_DATE_MIN &&
+    value <= EXCEL_SERIAL_DATE_MAX
+  ) {
+    const date = new Date(Date.UTC(1899, 11, 30) + value * 86400000);
+    const year = date.getUTCFullYear();
+    const month = String(date.getUTCMonth() + 1).padStart(2, '0');
+    const day = String(date.getUTCDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  }
+  return String(value).trim();
+}
+
+function normalizeSpreadsheetHeader(value: SpreadsheetCell, columnIndex: number) {
+  const header = spreadsheetCellToText(value, columnIndex);
+  if (columnIndex === 4 && /^DOB\s*\(dd\/mm\/year\)$/i.test(header)) return 'DOB';
+  return header;
+}
+
+export function normalizeMemberFeeSpreadsheetRows(
+  rows: ReadonlyArray<ReadonlyArray<SpreadsheetCell>>
+) {
+  return rows.map((row, rowIndex) => {
+    const values = Array.from({ length: Math.max(row.length, MEMBER_FEE_CSV_HEADERS.length) }, (_, index) =>
+      rowIndex === 0
+        ? normalizeSpreadsheetHeader(row[index], index)
+        : spreadsheetCellToText(row[index], index)
+    );
+    return values;
+  });
+}
+
+export async function parseMemberFeeXlsx(input: ArrayBuffer) {
+  let sheets: Awaited<ReturnType<typeof readExcelFile<number>>>;
+  try {
+    sheets = await readExcelFile<number>(input);
+  } catch {
+    throw new Error('Excel file could not be read. Save it as .xlsx and try again.');
+  }
+
+  const matchingSheets = sheets.filter(({ data }) => {
+    const headers = normalizeMemberFeeSpreadsheetRows(data.slice(0, 1))[0] ?? [];
+    return (
+      headers.length === MEMBER_FEE_CSV_HEADERS.length &&
+      MEMBER_FEE_CSV_HEADERS.every((header, index) => headers[index] === header)
+    );
+  });
+
+  if (matchingSheets.length === 0)
+    throw new Error(
+      `Excel file must contain one sheet with these columns: ${MEMBER_FEE_CSV_HEADERS.join(', ')}`
+    );
+  if (matchingSheets.length > 1)
+    throw new Error('Excel file contains multiple roster sheets. Keep only one matching roster sheet and try again.');
+
+  const rows = normalizeMemberFeeSpreadsheetRows(matchingSheets[0].data);
+  if (rows.length > MAX_MEMBER_FEE_CSV_ROWS)
+    throw new Error(`Excel roster cannot contain more than ${MAX_MEMBER_FEE_CSV_ROWS - 1} member rows`);
+  return rows;
+}
 
 export function getMemberFeeImportFailureMessage() {
   return MEMBER_FEE_IMPORT_FAILURE_MESSAGE;
