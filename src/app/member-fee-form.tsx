@@ -54,6 +54,13 @@ export default function MemberFeeForm({
     setProof(null);
   }
 
+  function useAnotherEmail() {
+    resetMember();
+    setEmail('');
+    setError('');
+    setMessage('');
+  }
+
   async function lookup(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError('');
@@ -180,8 +187,8 @@ export default function MemberFeeForm({
       <CardHeader>
         <CardTitle>Submit your payment</CardTitle>
         <CardDescription>
-          Look up the email on your member record. We verify the address before
-          accepting a receipt for that member.
+          Enter the email you used for your NCT membership. We’ll send you a code
+          to confirm it’s you.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
@@ -195,15 +202,27 @@ export default function MemberFeeForm({
               value={email}
               disabled={loading || Boolean(member)}
               onChange={(event) => setEmail(event.target.value)}
-              placeholder="you@example.com"
+              placeholder="s1234567@rmit.edu.vn"
             />
-            <Button
-              type="submit"
-              disabled={loading}
-              className="shrink-0 whitespace-nowrap sm:w-auto"
-            >
-              Look up
-            </Button>
+            {member ? (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={loading}
+                className="w-full shrink-0 whitespace-nowrap sm:w-auto"
+                onClick={useAnotherEmail}
+              >
+                Use another email
+              </Button>
+            ) : (
+              <Button
+                type="submit"
+                disabled={loading}
+                className="w-full shrink-0 whitespace-nowrap sm:w-auto"
+              >
+                Look up
+              </Button>
+            )}
           </form>
         </section>
 
@@ -253,13 +272,13 @@ export default function MemberFeeForm({
             <p className="font-semibold text-sm">3. Transfer and upload</p>
             <div>
               <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
-                <code className="break-all rounded-md bg-muted px-3 py-2 font-mono text-primary text-sm">
+                <code className="min-w-0 break-all rounded-md bg-muted px-3 py-2 font-mono text-primary text-sm">
                   {member.reference_code}
                 </code>
                 <Button
                   type="button"
-                  size="sm"
                   variant="outline"
+                  className="w-full shrink-0 sm:w-auto"
                   onClick={() => void copyReference()}
                 >
                   Copy reference
@@ -306,6 +325,7 @@ export default function MemberFeeForm({
                     id="proof"
                     type="file"
                     accept="image/jpeg,image/png,image/webp"
+                    className="file:mr-3 file:rounded-md file:border-0 file:bg-primary file:px-3 file:py-2 file:font-medium file:text-primary-foreground file:text-sm"
                     onChange={chooseProof}
                   />
                   <p className="text-muted-foreground text-xs">

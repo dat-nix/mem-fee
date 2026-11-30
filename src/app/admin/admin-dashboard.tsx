@@ -198,13 +198,14 @@ export default function AdminDashboard() {
     else setError(data.error ?? 'Unable to load collections.');
   }, []);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (signal?: AbortSignal) => {
     const params = new URLSearchParams();
     if (selectedSemesterId) params.set('semesterId', selectedSemesterId);
-    if (query) params.set('q', query);
+    const searchQuery = query.trim();
+    if (searchQuery) params.set('q', searchQuery);
     if (statusFilter) params.set('status', statusFilter);
     try {
-      const response = await fetch(`/api/member-fee/admin?${params.toString()}`);
+      const response = await fetch(`/api/member-fee/admin?${params.toString()}`, { signal });
       const data = await response.json();
       if (!response.ok) {
         setError(data.error ?? 'Unable to load the dashboard.');
@@ -215,7 +216,8 @@ export default function AdminDashboard() {
       setSemester(data.semester ?? null);
       setSelectedSemesterId((current) => current || data.semester?.id || '');
       setCounts(data.counts ?? {});
-    } catch {
+    } catch (caught) {
+      if (caught instanceof DOMException && caught.name === 'AbortError') return;
       setError('Unable to load the dashboard. Check your connection and retry.');
     }
   }, [query, selectedSemesterId, statusFilter]);
@@ -225,7 +227,9 @@ export default function AdminDashboard() {
   }, [loadCollections]);
 
   useEffect(() => {
-    void load();
+    const controller = new AbortController();
+    void load(controller.signal);
+    return () => controller.abort();
   }, [load]);
 
   const canImport = semester?.status === 'draft';
@@ -408,15 +412,15 @@ export default function AdminDashboard() {
   return (
     <main className="min-h-screen bg-background px-4 py-6 text-foreground sm:px-8 sm:py-10">
       <div className="mx-auto max-w-6xl">
-        <header className="mb-6 rounded-2xl bg-brand-dark-blue px-5 py-6 text-brand-white sm:px-8">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-            <div>
+        <header className="mb-6 rounded-2xl bg-brand-dark-blue p-5 text-brand-white shadow-sm sm:p-6">
+          <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
+            <div className="space-y-1">
               <p className="font-semibold text-brand-light-yellow text-sm uppercase tracking-[0.18em]">
                 NCT member fee
               </p>
-              <h1 className="mt-2 font-semibold text-3xl">Admin dashboard</h1>
+              <h1 className="font-semibold text-3xl tracking-tight">Admin dashboard</h1>
             </div>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-2 lg:justify-end">
               <Button
                 type="button"
                 variant="inverse"
@@ -436,11 +440,11 @@ export default function AdminDashboard() {
               </Button>
             </div>
           </div>
-          <div className="mt-5 grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
-            <label className="text-sm">
-              <span className="mb-1 block text-brand-white/70">Collection</span>
+          <div className="mt-6 border-brand-white/15 border-t pt-5">
+            <label className="min-w-0 text-sm">
+              <span className="mb-1.5 block font-medium text-brand-white/70">Collection</span>
               <select
-                className="min-h-10 w-full rounded-lg border border-brand-white/30 bg-brand-white px-3 text-foreground"
+                className="min-h-11 w-full rounded-xl border border-brand-white/30 bg-brand-white px-3 text-foreground shadow-sm outline-none focus:ring-2 focus:ring-brand-light-blue"
                 value={selectedSemesterId}
                 onChange={(event) => {
                   setSelectedSemesterId(event.target.value);
@@ -456,11 +460,6 @@ export default function AdminDashboard() {
                 ))}
               </select>
             </label>
-            {semester && (
-              <p className="rounded-lg border border-brand-white/20 bg-brand-white/10 px-3 py-2 text-brand-white/80 text-sm">
-                {semester.status === 'draft' ? 'Roster editable' : 'Roster locked'}
-              </p>
-            )}
           </div>
         </header>
 
@@ -478,64 +477,85 @@ export default function AdminDashboard() {
         <Card className="mb-6">
           <CardHeader>
             <CardTitle>Member roster</CardTitle>
-            <CardDescription>Upload a CSV or Excel file while the selected collection is a draft.</CardDescription>
+            <CardDescription>
+              {canImport
+                ? 'Upload a CSV or Excel file for the selected draft collection.'
+                : 'Member lists are changed from a draft collection.'}
+            </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            {!canImport && (
-              <p className="text-muted-foreground text-sm">
-                This collection is already open or closed. Create or select a draft collection to change its roster.
-              </p>
-            )}
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-              <Input
-                type="file"
-                accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-                disabled={!canImport || importBusy}
-                onChange={(event) => {
-                  setSelectedFile(event.target.files?.[0] ?? null);
-                  setImportPreview(null);
-                  setImportMessage('');
-                }}
-              />
-              <Button
-                type="button"
-                variant="outline"
-                disabled={!selectedFile || !canImport || importBusy}
-                onClick={() => void previewRoster()}
-              >
-                Preview file
-              </Button>
-              {importPreview?.canImport && importPreview.importToken && (
+            {canImport ? (
+              <>
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+                  <Input
+                    type="file"
+                    accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                    disabled={importBusy}
+                    className="file:mr-3 file:rounded-md file:border-0 file:bg-primary file:px-3 file:py-2 file:font-medium file:text-primary-foreground file:text-sm"
+                    onChange={(event) => {
+                      setSelectedFile(event.target.files?.[0] ?? null);
+                      setImportPreview(null);
+                      setImportMessage('');
+                    }}
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={!selectedFile || importBusy}
+                    onClick={() => void previewRoster()}
+                  >
+                    Preview file
+                  </Button>
+                  {importPreview?.canImport && importPreview.importToken && (
+                    <Button
+                      type="button"
+                      disabled={importBusy}
+                      onClick={() => void confirmRosterImport()}
+                    >
+                      Import {importPreview.validCount} row(s)
+                    </Button>
+                  )}
+                </div>
+                {importMessage && <p className="text-emerald-700 text-sm dark:text-emerald-300">{importMessage}</p>}
+                {importPreview && (
+                  <div className="rounded-lg border border-border bg-muted/30 p-3 text-sm">
+                    <p>
+                      {importPreview.rowCount} parsed · {importPreview.validCount} valid · {importPreview.invalidCount} invalid
+                    </p>
+                    {importPreview.rowErrors.length > 0 && (
+                      <ul className="mt-2 max-h-32 list-disc space-y-1 overflow-auto pl-5 text-destructive">
+                        {importPreview.rowErrors.slice(0, 10).map((row) => (
+                          <li key={row.sourceRow}>
+                            Row {row.sourceRow}: {row.errors.join(' ')}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                )}
+              </>
+            ) : (
+              <div className="flex flex-col gap-3 rounded-xl border border-border bg-muted/30 p-4 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <p className="font-medium text-sm">Member list is set for this collection.</p>
+                  <p className="mt-1 text-muted-foreground text-sm">
+                    Select or create a draft collection to import a different list.
+                  </p>
+                </div>
                 <Button
                   type="button"
-                  disabled={importBusy}
-                  onClick={() => void confirmRosterImport()}
+                  variant="outline"
+                  className="shrink-0"
+                  onClick={() => window.location.assign('/admin/settings')}
                 >
-                  Import {importPreview.validCount} row(s)
+                  Manage collections
                 </Button>
-              )}
-            </div>
-            {importMessage && <p className="text-emerald-700 text-sm dark:text-emerald-300">{importMessage}</p>}
-            {importPreview && (
-              <div className="rounded-lg border border-border bg-muted/30 p-3 text-sm">
-                <p>
-                  {importPreview.rowCount} parsed · {importPreview.validCount} valid · {importPreview.invalidCount} invalid
-                </p>
-                {importPreview.rowErrors.length > 0 && (
-                  <ul className="mt-2 max-h-32 list-disc space-y-1 overflow-auto pl-5 text-destructive">
-                    {importPreview.rowErrors.slice(0, 10).map((row) => (
-                      <li key={row.sourceRow}>
-                        Row {row.sourceRow}: {row.errors.join(' ')}
-                      </li>
-                    ))}
-                  </ul>
-                )}
               </div>
             )}
           </CardContent>
         </Card>
 
-        <div className="mb-6 grid gap-3 sm:grid-cols-4">
+        <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
           <Summary label="Members" value={Object.values(counts).reduce((sum, count) => sum + count, 0)} />
           <Summary label="Unpaid" value={counts.unpaid ?? 0} />
           <Summary label="Pending" value={counts.pending ?? 0} />
@@ -615,29 +635,32 @@ export default function AdminDashboard() {
 
                 {review.mode === 'confirm' || review.mode === 'reconfirm' ? (
                   <section className="space-y-4">
-                    <p className="rounded-lg border border-brand-light-blue/25 bg-brand-light-blue/5 p-3 text-sm">
-                      Match the image with the real incoming bank transaction before confirming.
-                    </p>
                     <p className="rounded-lg border border-border bg-muted/30 p-3 text-sm">
                       Receiving account: <strong>{semester?.bank_name}</strong> ·{' '}
                       <span className="font-mono">{semester?.bank_account_number}</span>
                     </p>
+                    <label className="flex gap-2 rounded-lg border border-brand-light-blue/30 bg-brand-light-blue/10 p-3 text-sm">
+                      <input
+                        type="checkbox"
+                        required
+                        checked={reviewForm.bankComparisonConfirmed}
+                        onChange={(event) => setReviewForm((current) => ({ ...current, bankComparisonConfirmed: event.target.checked }))}
+                      />
+                      <span>I matched the receipt with the incoming bank transaction.</span>
+                    </label>
                     <div className="grid gap-4 sm:grid-cols-2">
                       <div className="space-y-2 sm:col-span-2">
                         <Label htmlFor="bankTransactionReference">Bank transaction ID</Label>
                         <Input
                           id="bankTransactionReference"
-                          required
                           value={reviewForm.bankTransactionReference}
                           onChange={(event) => setReviewForm((current) => ({ ...current, bankTransactionReference: event.target.value }))}
-                          placeholder="The ID from the bank statement"
+                          placeholder="Paste it if the bank provides one"
                         />
                       </div>
                       {!reviewForm.bankTransactionReference.trim() && (
                         <div className="space-y-3 rounded-lg border border-brand-light-yellow/40 bg-brand-light-yellow/10 p-3 sm:col-span-2">
-                          <p className="font-medium text-sm">
-                            No transaction ID: use the exact statement row and a second manager review.
-                          </p>
+                          <p className="font-medium text-sm">No transaction ID? Use the statement row.</p>
                           <div className="grid gap-3 sm:grid-cols-2">
                             <div className="space-y-2">
                               <Label htmlFor="statementPeriodStart">Statement period start</Label>
@@ -677,7 +700,7 @@ export default function AdminDashboard() {
                               checked={reviewForm.fallbackAttested}
                               onChange={(event) => setReviewForm((current) => ({ ...current, fallbackAttested: event.target.checked }))}
                             />
-                            <span>I independently observed this transaction in the bank app.</span>
+                            <span>I checked this transaction directly in the bank app.</span>
                           </label>
                         </div>
                       )}
@@ -713,34 +736,32 @@ export default function AdminDashboard() {
                         />
                       </div>
                       <div className="space-y-2 sm:col-span-2">
-                        <Label htmlFor="counterpartyInformation">Counterparty information (optional)</Label>
-                        <Input
-                          id="counterpartyInformation"
-                          maxLength={500}
-                          value={reviewForm.counterpartyInformation}
-                          onChange={(event) => setReviewForm((current) => ({ ...current, counterpartyInformation: event.target.value }))}
-                        />
-                      </div>
-                      <div className="space-y-2 sm:col-span-2">
-                        <Label htmlFor="adminNote">Admin note (optional)</Label>
-                        <textarea
-                          id="adminNote"
-                          maxLength={2000}
-                          className="min-h-20 w-full rounded-lg border border-input bg-background p-3 text-sm outline-none focus:ring-2 focus:ring-ring"
-                          value={reviewForm.adminNote}
-                          onChange={(event) => setReviewForm((current) => ({ ...current, adminNote: event.target.value }))}
-                        />
+                        <details className="rounded-lg border border-border bg-muted/20 p-3">
+                          <summary className="cursor-pointer text-sm font-medium">Optional details</summary>
+                          <div className="mt-3 space-y-3">
+                            <div className="space-y-2">
+                              <Label htmlFor="counterpartyInformation">Counterparty information</Label>
+                              <Input
+                                id="counterpartyInformation"
+                                maxLength={500}
+                                value={reviewForm.counterpartyInformation}
+                                onChange={(event) => setReviewForm((current) => ({ ...current, counterpartyInformation: event.target.value }))}
+                              />
+                            </div>
+                            <div className="space-y-2">
+                              <Label htmlFor="adminNote">Admin note</Label>
+                              <textarea
+                                id="adminNote"
+                                maxLength={2000}
+                                className="min-h-20 w-full rounded-lg border border-input bg-background p-3 text-sm outline-none focus:ring-2 focus:ring-ring"
+                                value={reviewForm.adminNote}
+                                onChange={(event) => setReviewForm((current) => ({ ...current, adminNote: event.target.value }))}
+                              />
+                            </div>
+                          </div>
+                        </details>
                       </div>
                     </div>
-                    <label className="flex gap-2 rounded-lg border border-brand-light-blue/30 bg-brand-light-blue/10 p-3 text-sm">
-                      <input
-                        type="checkbox"
-                        required
-                        checked={reviewForm.bankComparisonConfirmed}
-                        onChange={(event) => setReviewForm((current) => ({ ...current, bankComparisonConfirmed: event.target.checked }))}
-                      />
-                      <span>I compared this receipt with the actual bank transaction.</span>
-                    </label>
                     <Button type="submit" disabled={busy} className="w-full">
                       {review.mode === 'reconfirm' ? 'Confirm again' : 'Confirm payment'}
                     </Button>

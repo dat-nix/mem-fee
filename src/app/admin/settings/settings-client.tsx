@@ -190,19 +190,32 @@ export default function SettingsClient() {
   }
 
   return (
-    <main className="relative min-h-screen overflow-hidden bg-background px-4 py-8 text-foreground sm:px-8">
-      <div className="relative mx-auto max-w-6xl">
-        <div className="mb-6 flex flex-wrap justify-end gap-2">
-          <a href="/admin">
-            <Button variant="outline">Back to dashboard</Button>
-          </a>
-          <Button variant="outline" onClick={() => void signOut()}>
-            Sign out
-          </Button>
-        </div>
+    <main className="min-h-screen bg-background px-4 py-6 text-foreground sm:px-8 sm:py-8">
+      <div className="mx-auto max-w-6xl">
+        <header className="mb-6 rounded-2xl bg-brand-dark-blue p-5 text-brand-white shadow-sm sm:p-6">
+          <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="space-y-1">
+              <p className="font-semibold text-brand-light-yellow text-sm uppercase tracking-[0.18em]">
+                NCT member fee
+              </p>
+              <h1 className="font-semibold text-3xl tracking-tight">Collections</h1>
+            </div>
+            <div className="flex flex-wrap gap-2 sm:justify-end">
+              <a
+                href="/admin"
+                className="inline-flex min-h-10 items-center justify-center rounded-lg border border-brand-white/40 bg-transparent px-4 py-2 font-medium text-brand-white text-sm transition hover:bg-brand-white/10"
+              >
+                Back to dashboard
+              </a>
+              <Button variant="inverse" onClick={() => void signOut()}>
+                Sign out
+              </Button>
+            </div>
+          </div>
+        </header>
         <div className="grid gap-6 lg:grid-cols-[0.8fr_1.2fr]">
-          <Card className="border-brand-light-blue/25 bg-card/95 text-card-foreground shadow-brand-light-blue/10 shadow-xl ring-1 ring-brand-light-blue/10 backdrop-blur-sm">
-            <CardHeader>
+          <Card className="overflow-hidden border-brand-light-blue/25">
+            <CardHeader className="border-border border-b bg-muted/30">
               <CardTitle>
                 {editingId ? 'Edit draft collection' : 'Create draft collection'}
               </CardTitle>
@@ -213,42 +226,47 @@ export default function SettingsClient() {
             </CardHeader>
             <CardContent>
               <form onSubmit={save} className="space-y-5">
-                {[
-                  ['name', 'Collection name', 'text'],
-                  ['bankName', 'Bank', 'text'],
-                  ['bankAccountNumber', 'Account number', 'text'],
-                  ['accountHolder', 'Account holder', 'text'],
-                  ['startDate', 'Start date', 'date'],
-                  ['deadlineAt', 'Payment deadline (Asia/Ho_Chi_Minh)', 'datetime-local'],
-                  ['referencePrefix', 'Reference prefix', 'text'],
-                ].map(([key, label, type]) => (
-                  <div key={key} className="space-y-2">
-                    <Label className="block leading-5" htmlFor={key}>
-                      {label}
+                <div className="grid gap-4 sm:grid-cols-2">
+                  {[
+                    ['name', 'Collection name', 'text'],
+                    ['bankName', 'Bank', 'text'],
+                    ['bankAccountNumber', 'Account number', 'text'],
+                    ['accountHolder', 'Account holder', 'text'],
+                    ['startDate', 'Start date', 'date'],
+                    ['deadlineAt', 'Payment deadline', 'datetime-local'],
+                    ['referencePrefix', 'Reference prefix', 'text'],
+                  ].map(([key, label, type]) => (
+                    <div
+                      key={key}
+                      className={key === 'name' ? 'space-y-2 sm:col-span-2' : 'space-y-2'}
+                    >
+                      <Label className="block leading-5" htmlFor={key}>
+                        {label}
+                      </Label>
+                      <Input
+                        id={key}
+                        type={type}
+                        required
+                        value={String(form[key as keyof typeof form])}
+                        onChange={(event) => update(key as keyof typeof empty, event.target.value)}
+                      />
+                    </div>
+                  ))}
+                  <div className="space-y-2">
+                    <Label className="block leading-5" htmlFor="feeAmountVnd">
+                      Fee (VND)
                     </Label>
                     <Input
-                      id={key}
-                      type={type}
+                      id="feeAmountVnd"
+                      type="number"
+                      min="1"
                       required
-                      value={String(form[key as keyof typeof form])}
-                      onChange={(event) => update(key as keyof typeof empty, event.target.value)}
+                      value={form.feeAmountVnd}
+                      onChange={(event) => update('feeAmountVnd', Number(event.target.value))}
                     />
                   </div>
-                ))}
-                <div className="space-y-2">
-                  <Label className="block leading-5" htmlFor="feeAmountVnd">
-                    Fee (VND)
-                  </Label>
-                  <Input
-                    id="feeAmountVnd"
-                    type="number"
-                    min="1"
-                    required
-                    value={form.feeAmountVnd}
-                    onChange={(event) => update('feeAmountVnd', Number(event.target.value))}
-                  />
                 </div>
-                <div className="space-y-2">
+                <div className="space-y-2 rounded-xl border border-border bg-muted/20 p-4">
                   <Label className="block leading-5" htmlFor="qrFile">
                     Payment QR image (optional)
                   </Label>
@@ -256,6 +274,7 @@ export default function SettingsClient() {
                     id="qrFile"
                     type="file"
                     accept="image/jpeg,image/png,image/webp"
+                    className="file:mr-3 file:rounded-md file:border-0 file:bg-primary file:px-3 file:py-2 file:font-medium file:text-primary-foreground file:text-sm"
                     onChange={(event) => setQrFile(event.target.files?.[0] ?? null)}
                   />
                   <p className="text-muted-foreground text-xs">
@@ -263,7 +282,7 @@ export default function SettingsClient() {
                     signed URLs. They cannot be changed after opening.
                   </p>
                 </div>
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap gap-2 border-border border-t pt-4">
                   <Button type="submit" disabled={busy}>
                     {editingId ? 'Save draft changes' : 'Create draft'}
                   </Button>
@@ -294,8 +313,8 @@ export default function SettingsClient() {
               )}
             </CardContent>
           </Card>
-          <Card className="border-brand-light-blue/25 bg-card/95 text-card-foreground shadow-brand-light-blue/10 shadow-xl ring-1 ring-brand-light-blue/10 backdrop-blur-sm">
-            <CardHeader>
+          <Card className="overflow-hidden border-brand-light-blue/25">
+            <CardHeader className="border-border border-b bg-muted/30">
               <CardTitle>Collection lifecycle</CardTitle>
               <p className="text-muted-foreground text-sm">
                 Draft → open → closed. The deadline informs members and reminders;
@@ -306,26 +325,35 @@ export default function SettingsClient() {
               {semesters.map((semester) => (
                 <div
                   key={semester.id}
-                  className="rounded-xl border border-border p-4"
+                  className="rounded-xl border border-border bg-background p-4 shadow-sm transition-colors hover:border-brand-light-blue/50"
                 >
                   <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
-                    <div>
+                    <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        <p className="font-medium">{semester.name}</p>
-                        <span className="rounded-full bg-muted px-2 py-1 text-xs font-medium">
+                        <p className="font-semibold">{semester.name}</p>
+                        <span
+                          className={`rounded-full px-2.5 py-1 text-xs font-medium ${
+                            semester.status === 'open'
+                              ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
+                              : semester.status === 'closed'
+                                ? 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                                : 'bg-brand-light-yellow/25 text-brand-dark-blue'
+                          }`}
+                        >
                           {lifecycleLabel[semester.status]}
                         </span>
                         {semester.is_active && (
-                          <span className="rounded-full bg-emerald-100 px-2 py-1 text-emerald-700 text-xs font-medium dark:bg-emerald-950 dark:text-emerald-300">
-                            Current member portal collection
+                          <span className="rounded-full bg-brand-light-blue/10 px-2.5 py-1 text-brand-dark-blue text-xs font-medium dark:text-brand-white">
+                            Member portal
                           </span>
                         )}
                       </div>
+                      <p className="mt-2 text-muted-foreground text-sm">
+                        Starts {semester.start_date} · deadline{' '}
+                        {toBusinessDateTimeInput(semester.deadline_at).replace('T', ' ')}
+                      </p>
                       <p className="mt-1 text-muted-foreground text-sm">
-                        {semester.start_date} · deadline{' '}
-                        {toBusinessDateTimeInput(semester.deadline_at).replace('T', ' ')} ·{' '}
-                        {semester.fee_amount_vnd.toLocaleString('vi-VN')} ₫ ·{' '}
-                        {semester.reference_prefix}
+                        {semester.fee_amount_vnd.toLocaleString('vi-VN')} ₫ · reference {semester.reference_prefix}
                       </p>
                       {semester.reopen_reason && (
                         <p className="mt-2 text-muted-foreground text-xs">
@@ -333,23 +361,25 @@ export default function SettingsClient() {
                         </p>
                       )}
                     </div>
-                    <div className="flex flex-wrap gap-2">
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        disabled={busy || semester.status !== 'draft'}
-                        onClick={() => edit(semester)}
-                      >
-                        Edit draft
-                      </Button>
+                    <div className="flex shrink-0 flex-wrap gap-2 sm:justify-end">
                       {semester.status === 'draft' && (
-                        <Button
-                          size="sm"
-                          disabled={busy}
-                          onClick={() => void transition(semester.id, 'open')}
-                        >
-                          Open collection
-                        </Button>
+                        <>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={busy}
+                            onClick={() => edit(semester)}
+                          >
+                            Edit draft
+                          </Button>
+                          <Button
+                            size="sm"
+                            disabled={busy}
+                            onClick={() => void transition(semester.id, 'open')}
+                          >
+                            Open collection
+                          </Button>
+                        </>
                       )}
                       {semester.status === 'open' && (
                         <Button

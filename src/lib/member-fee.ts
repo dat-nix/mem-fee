@@ -289,7 +289,7 @@ export function validateSemesterInput(input: Record<string, unknown>) {
   if (!/^[A-Z0-9-]{2,12}$/.test(prefix))
     return 'Reference prefix must be 2-12 characters using A-Z, 0-9, or hyphens.';
   if (!deadlineAt)
-    return 'Payment deadline must be a valid date and time in Asia/Ho_Chi_Minh.';
+    return 'Payment deadline must be a valid date and time.';
   if (deadlineAt.slice(0, 10) < startDate)
     return 'Payment deadline cannot be before the collection start date.';
   return null;
@@ -466,7 +466,7 @@ export async function sendMemberFeeReminderEmail(
         dateStyle: 'medium',
         timeStyle: 'short',
         timeZone: MEMBER_FEE_BUSINESS_TIME_ZONE,
-      }).format(new Date(collection.deadline_at))} (Asia/Ho_Chi_Minh).`
+      }).format(new Date(collection.deadline_at))}.`
     : '';
   await sendMemberFeeEmail(
     recipient,

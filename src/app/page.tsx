@@ -65,7 +65,7 @@ export default async function MemberFeePage() {
             </CardContent>
           </Card>
         ) : (
-          <div className="grid gap-6 lg:grid-cols-[0.85fr_1.15fr]">
+          <div className="grid items-start gap-6 lg:grid-cols-[0.85fr_1.15fr]">
             <Card>
               <CardHeader>
                 <CardTitle>Transfer details</CardTitle>
@@ -83,7 +83,7 @@ export default async function MemberFeePage() {
                     }`}
                   >
                     <p className="font-medium">
-                      Payment deadline: {deadlineLabel} (Asia/Ho_Chi_Minh)
+                      Payment deadline: {deadlineLabel}
                     </p>
                     {deadlinePassed && (
                       <p className="mt-1">
@@ -114,8 +114,15 @@ export default async function MemberFeePage() {
                       height={320}
                       loading="eager"
                       unoptimized
-                      className="mx-auto max-h-72 rounded-md bg-white p-2"
+                      className="mx-auto h-auto max-h-80 w-full max-w-80 rounded-md bg-white p-2"
                     />
+                    <a
+                      href="/api/member-fee/qr"
+                      download="nct-member-fee-qr"
+                      className="mt-4 inline-flex min-h-10 w-full items-center justify-center rounded-lg border border-input bg-background px-4 py-2 font-medium text-foreground text-sm transition hover:bg-muted"
+                    >
+                      Download QR code
+                    </a>
                   </div>
                 )}
                 {semester.status === 'closed' && (
@@ -140,7 +147,7 @@ function Info({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex justify-between gap-4 border-border border-b pb-2">
       <dt className="text-muted-foreground">{label}</dt>
-      <dd className="text-right font-medium">{value}</dd>
+      <dd className="min-w-0 break-words text-right font-medium">{value}</dd>
     </div>
   );
 }

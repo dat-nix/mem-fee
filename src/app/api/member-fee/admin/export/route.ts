@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import {
+  MEMBER_FEE_BUSINESS_TIME_ZONE,
   getActiveSemester,
   isMemberFeeUuid,
   requireMemberFeeManager,
@@ -10,6 +11,23 @@ const csvCell = (value: unknown) => {
   const safe = /^[=+\-@]/.test(raw) ? `'${raw}` : raw;
   return `"${safe}"`;
 };
+
+function exportFilename(collectionName: string) {
+  const safeName = collectionName
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-zA-Z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .toLowerCase()
+    .slice(0, 60) || 'collection';
+  const date = new Intl.DateTimeFormat('en-CA', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    timeZone: MEMBER_FEE_BUSINESS_TIME_ZONE,
+  }).format(new Date());
+  return `member-fee-${safeName}-${date}.csv`;
+}
 
 export async function GET(request: Request) {
   const access = await requireMemberFeeManager();
@@ -100,7 +118,7 @@ export async function GET(request: Request) {
     {
       headers: {
         'Content-Type': 'text/csv; charset=utf-8',
-        'Content-Disposition': `attachment; filename="member-fee-${semester.id}.csv"`,
+        'Content-Disposition': `attachment; filename="${exportFilename(semester.name)}"`,
         'Cache-Control': 'no-store',
       },
     }

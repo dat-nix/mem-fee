@@ -1,10 +1,19 @@
 'use client';
 
-import { Button, Card, CardContent, CardHeader, CardTitle, Input, Label } from '@/components/ui';
+import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Input, Label } from '@/components/ui';
 import { createBrowserSupabaseClient } from '@/lib/supabase-browser';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { getSafeInternalPath } from '@/lib/safe-redirect';
+
+function friendlyLoginError(message: string) {
+  const normalized = message.toLowerCase();
+  if (normalized.includes('rate') || normalized.includes('too many'))
+    return 'Too many sign-in emails were requested. Wait a few minutes and try again.';
+  if (normalized.includes('not found') || normalized.includes('user'))
+    return 'This email is not set up for admin access.';
+  return 'Could not send the sign-in link. Check the email and try again.';
+}
 
 function LoginForm() {
   const params = useSearchParams();
@@ -17,7 +26,18 @@ function LoginForm() {
 
   useEffect(() => {
     const code = params.get('code');
-    if (!code || handledCode.current === code) return;
+    if (!code) {
+      if (params.get('error')) {
+        setError(
+          params.get('error_code') === 'otp_expired'
+            ? 'This sign-in link has expired. Request a new one.'
+            : 'This sign-in link is invalid. Request a new one.'
+        );
+        setMessage('');
+      }
+      return;
+    }
+    if (handledCode.current === code) return;
     handledCode.current = code;
     setBusy(true);
     const supabase = createBrowserSupabaseClient();
@@ -37,6 +57,9 @@ function LoginForm() {
       window.location.replace(
         getSafeInternalPath(params.get('nextUrl'), '/admin')
       );
+    }).catch(() => {
+      setError('This sign-in link is invalid or has expired.');
+      setBusy(false);
     });
   }, [params]);
 
@@ -54,7 +77,7 @@ function LoginForm() {
         emailRedirectTo: `${window.location.origin}/login?nextUrl=${encodeURIComponent(nextPath)}`,
       },
     });
-    if (authError) setError(authError.message);
+    if (authError) setError(friendlyLoginError(authError.message));
     else {
       setSent(true);
       setMessage('Check your email for a secure sign-in link.');
@@ -72,6 +95,9 @@ function LoginForm() {
           <CardTitle>
             {sent ? 'Check your email' : 'Admin sign in'}
           </CardTitle>
+          <CardDescription>
+            {sent ? 'Use the link in the email to continue.' : 'Admin access only.'}
+          </CardDescription>
         </CardHeader>
         <CardContent>
           <form className="space-y-4" onSubmit={submit}>
@@ -81,6 +107,7 @@ function LoginForm() {
                 id="email"
                 type="email"
                 required
+                autoComplete="email"
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
               />

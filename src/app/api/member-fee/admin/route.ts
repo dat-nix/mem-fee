@@ -72,35 +72,17 @@ export async function GET(request: Request) {
     membersQuery = membersQuery.eq('effective_status', status);
 
   if (query) {
-    // Do not pass manager-entered search text to PostgREST's raw .or syntax.
-    const pattern = '%' + query.replace(/[\\%_]/g, '\\$&') + '%';
-    const [byName, byOldbies, byNewbies] = await Promise.all([
-      access.db
-        .from('member_fee_members')
-        .select('id')
-        .eq('semester_id', semester.id)
-        .ilike('full_name', pattern),
-      access.db
-        .from('member_fee_members')
-        .select('id')
-        .eq('semester_id', semester.id)
-        .ilike('oldbies_email', pattern),
-      access.db
-        .from('member_fee_members')
-        .select('id')
-        .eq('semester_id', semester.id)
-        .ilike('newbies_email', pattern),
-    ]);
-    const searchError = byName.error ?? byOldbies.error ?? byNewbies.error;
+    const { data: matchingMembers, error: searchError } = await access.db.rpc(
+      'member_fee_search_member_ids',
+      { p_semester_id: semester.id, p_query: query }
+    );
     if (searchError)
       return NextResponse.json(
         { error: 'Unable to search members' },
         { status: 500 }
       );
     const matchingIds = new Set(
-      [...(byName.data ?? []), ...(byOldbies.data ?? []), ...(byNewbies.data ?? [])].map(
-        (member) => member.id
-      )
+      (matchingMembers ?? []).map((member: { member_id: string }) => member.member_id)
     );
     if (matchingIds.size === 0) membersQuery = membersQuery.in('id', ['00000000-0000-0000-0000-000000000000']);
     else membersQuery = membersQuery.in('id', [...matchingIds]);
